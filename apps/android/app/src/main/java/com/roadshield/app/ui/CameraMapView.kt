@@ -62,8 +62,8 @@ fun BayAreaCameraMapView(
             view.getMapAsync { map ->
                 map.setStyle("https://tiles.openfreemap.org/styles/dark") {
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(LatLng(37.7749, -122.4194))
-                        .zoom(11.8)
+                        .target(LatLng(37.6800, -122.2600))
+                        .zoom(9.7)
                         .build()
 
                     @Suppress("DEPRECATION")

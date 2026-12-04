@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,7 +69,9 @@ fun RoadShieldApp(
     currentLocation: Pair<Double, Double>?,
     onStartLiveSession: () -> Unit,
     onStartSyntheticReplay: () -> Unit,
+    onMinimizeToFloatingGauge: () -> Unit,
     onStopSession: () -> Unit,
+    onStopAndExit: () -> Unit,
     onAddSpot: (MySpotEntity) -> Unit,
     onToggleSpot: (String, Boolean) -> Unit,
     onToggleSpotSharing: (String, Boolean) -> Unit,
@@ -126,7 +130,9 @@ fun RoadShieldApp(
                     useMetric = userSettings.useMetricUnits,
                     onStartLive = onStartLiveSession,
                     onStartSynthetic = onStartSyntheticReplay,
+                    onMinimizeFloating = onMinimizeToFloatingGauge,
                     onStop = onStopSession,
+                    onStopAndExit = onStopAndExit,
                 )
                 1 -> CameraMapScreen(
                     bundle = cameraBundle,
@@ -165,7 +171,9 @@ private fun DriveScreen(
     useMetric: Boolean,
     onStartLive: () -> Unit,
     onStartSynthetic: () -> Unit,
+    onMinimizeFloating: () -> Unit,
     onStop: () -> Unit,
+    onStopAndExit: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -239,11 +247,28 @@ private fun DriveScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.isActive) {
                 Button(
-                    onClick = onStop,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoadShieldColors.SurfaceElevated),
+                    onClick = onMinimizeFloating,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                 ) {
-                    Text("End Session", color = RoadShieldColors.TextPrimary, fontSize = 16.sp)
+                    Text("Minimize to Floating Gauge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onStop,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("End Session")
+                    }
+                    Button(
+                        onClick = onStopAndExit,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoadShieldColors.SurfaceElevated),
+                    ) {
+                        Text("Stop & Exit", color = RoadShieldColors.TextPrimary)
+                    }
                 }
             } else {
                 Button(
@@ -258,11 +283,18 @@ private fun DriveScreen(
                 ) {
                     Text("Run Synthetic Bay Area Drive (Offline Test)")
                 }
+                TextButton(
+                    onClick = onStopAndExit,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Close Road Shield Completely", color = RoadShieldColors.TextSecondary, fontSize = 13.sp)
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CameraMapScreen(
     bundle: CameraBundleInfo,
@@ -286,10 +318,10 @@ private fun CameraMapScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Camera Map", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${filtered.size} verified SF cameras · SFMTA/DataSF",
+                    text = "${filtered.size} verified Bay Area cameras",
                     color = RoadShieldColors.TextSecondary,
                     fontSize = 12.sp,
                 )
@@ -299,7 +331,10 @@ private fun CameraMapScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             FilterChip(selected = filter == "all", onClick = { filter = "all" }, label = { Text("All (${bundle.cameras.size})") })
             FilterChip(selected = filter == "speed", onClick = { filter = "speed" }, label = { Text("Speed") })
             FilterChip(selected = filter == "red_light", onClick = { filter = "red_light" }, label = { Text("Red Light") })
@@ -376,10 +411,10 @@ private fun MySpotsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("My Spots", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "$ownSpotsCount of ${FreeTierPolicy.MAX_FREE_MY_SPOTS} saved · Private by default (opt-in sharing)",
+                    text = "$ownSpotsCount of ${FreeTierPolicy.MAX_FREE_MY_SPOTS} saved · Private by default",
                     color = RoadShieldColors.TextSecondary,
                     fontSize = 13.sp,
                 )
@@ -569,6 +604,7 @@ private fun MySpotsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsScreen(
     sessionState: DrivingSessionState,
@@ -612,7 +648,10 @@ private fun SettingsScreen(
             ) {
                 Text("Units (Speed & Distance)", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     FilterChip(
                         selected = !userSettings.useMetricUnits,
                         onClick = { onToggleMetricUnits(false) },
@@ -675,7 +714,10 @@ private fun SettingsScreen(
             ) {
                 Text("Warning Lead Time", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     listOf(12 to "12s Standard", 18 to "18s Balanced", 25 to "25s Early").forEach { (sec, label) ->
                         FilterChip(
                             selected = userSettings.warningLeadSeconds == sec,
@@ -696,7 +738,10 @@ private fun SettingsScreen(
                 Text("Speed Alert Threshold (+MPH over limit)", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text("Default +8 mph gives a safe buffer below CA's 11 mph AB 645 trigger", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     listOf(0 to "+0", 5 to "+5", 8 to "+8", 10 to "+10").forEach { (offset, label) ->
                         FilterChip(
                             selected = userSettings.speedThresholdOffsetMph == offset,

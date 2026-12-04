@@ -3,8 +3,10 @@ package com.roadshield.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,7 +70,12 @@ class MainActivity : ComponentActivity() {
                     currentLocation = liveCoord,
                     onStartLiveSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_LIVE) },
                     onStartSyntheticReplay = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_SYNTHETIC) },
+                    onMinimizeToFloatingGauge = { minimizeToFloatingGauge() },
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
+                    onStopAndExit = {
+                        sendServiceAction(DrivingSessionForegroundService.ACTION_STOP)
+                        finishAndRemoveTask()
+                    },
                     onAddSpot = { spot -> lifecycleScope.launch { db.mySpotDao().upsert(spot) } },
                     onToggleSpot = { id, enabled -> lifecycleScope.launch { db.mySpotDao().setEnabled(id, enabled) } },
                     onToggleSpotSharing = { id, shared ->
@@ -112,6 +119,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (DrivingSessionBus.state.value.isActive) {
+            sendServiceAction(DrivingSessionForegroundService.ACTION_HIDE_FLOATING)
+        }
+    }
+
+    private fun minimizeToFloatingGauge() {
+        if (!Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName"),
+            )
+            startActivity(intent)
+            return
+        }
+        sendServiceAction(DrivingSessionForegroundService.ACTION_SHOW_FLOATING)
+        moveTaskToBack(true)
+    }
+
     override fun onDestroy() {
         testAudioManager.shutdown()
         super.onDestroy()
@@ -146,7 +173,10 @@ class MainActivity : ComponentActivity() {
         val intent = Intent(this, DrivingSessionForegroundService::class.java).apply {
             this.action = action
         }
-        if (action == DrivingSessionForegroundService.ACTION_STOP) {
+        if (action == DrivingSessionForegroundService.ACTION_STOP ||
+            action == DrivingSessionForegroundService.ACTION_SHOW_FLOATING ||
+            action == DrivingSessionForegroundService.ACTION_HIDE_FLOATING
+        ) {
             startService(intent)
         } else {
             ContextCompat.startForegroundService(this, intent)

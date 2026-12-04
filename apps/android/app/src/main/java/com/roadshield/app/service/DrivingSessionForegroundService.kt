@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -11,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import com.roadshield.app.MainActivity
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -66,6 +68,7 @@ class DrivingSessionForegroundService : Service() {
     private lateinit var audioManager: AudioAlertManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var verifiedCameras: List<CameraRecord>
+    private lateinit var floatingGauge: FloatingGaugeOverlay
     private var locationCallback: LocationCallback? = null
     private var isHighPrecisionMode: Boolean = false
     private var replayJob: Job? = null
@@ -75,6 +78,19 @@ class DrivingSessionForegroundService : Service() {
         UserSettingsStore.init(this)
         audioManager = AudioAlertManager(this)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        floatingGauge = FloatingGaugeOverlay(
+            context = this,
+            onReopenApp = {
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                startActivity(launch)
+            },
+            onStopProtection = {
+                stopSession()
+                stopSelf()
+            },
+        )
         val bundle = CameraBundleRepository.loadVerifiedBundle(this)
         verifiedCameras = bundle.cameras
         DrivingSessionBus.update {
@@ -89,6 +105,17 @@ class DrivingSessionForegroundService : Service() {
                 stopSession()
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_SHOW_FLOATING -> {
+                val st = DrivingSessionBus.state.value
+                floatingGauge.show(
+                    speedMps = st.speedMps,
+                    useMetric = UserSettingsStore.settings.value.useMetricUnits,
+                    activeAlert = st.activeAlert,
+                )
+            }
+            ACTION_HIDE_FLOATING -> {
+                floatingGauge.hide()
             }
             ACTION_START_SYNTHETIC -> {
                 promoteToForeground("Synthetic Bay Area drive active")
@@ -238,9 +265,12 @@ class DrivingSessionForegroundService : Service() {
                 activeAlert = topAlert ?: it.activeAlert,
             )
         }
+        val latest = DrivingSessionBus.state.value
+        floatingGauge.update(latest.speedMps, prefs.useMetricUnits, latest.activeAlert)
     }
 
     private fun stopSession() {
+        floatingGauge.hide()
         replayJob?.cancel()
         locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
         DrivingSessionBus.update {
@@ -269,17 +299,30 @@ class DrivingSessionForegroundService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(text: String): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun buildNotification(text: String): Notification {
+        val stopIntent = Intent(this, DrivingSessionForegroundService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            0,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentTitle("Road Shield")
             .setContentText(text)
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Protection", stopPending)
             .build()
+    }
 
     companion object {
         const val ACTION_START_LIVE = "com.roadshield.app.START_LIVE"
         const val ACTION_START_SYNTHETIC = "com.roadshield.app.START_SYNTHETIC"
+        const val ACTION_SHOW_FLOATING = "com.roadshield.app.SHOW_FLOATING"
+        const val ACTION_HIDE_FLOATING = "com.roadshield.app.HIDE_FLOATING"
         const val ACTION_STOP = "com.roadshield.app.STOP"
         private const val CHANNEL_ID = "road_shield_driving_session"
         private const val NOTIFICATION_ID = 1001
