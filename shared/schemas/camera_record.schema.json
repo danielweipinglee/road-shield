@@ -35,7 +35,8 @@
         "work_zone_speed",
         "stop_sign",
         "average_speed_zone",
-        "bus_lane"
+        "bus_lane",
+        "express_lane_hov"
       ]
     },
     "operational_status": {

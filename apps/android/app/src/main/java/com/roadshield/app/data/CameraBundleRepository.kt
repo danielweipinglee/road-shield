@@ -44,6 +44,10 @@ object CameraBundleRepository {
                     sourceId = obj.optString("source_id", "datasf"),
                     lastSourceCheckAt = obj.optString("last_source_check_at", ""),
                     isSynthetic = obj.optBoolean("is_synthetic", false),
+                    enforcesRightTurnOnRed = obj.optBoolean(
+                        "enforces_right_turn_on_red",
+                        obj.getString("category") == "red_light" && obj.optString("state_code", "CA") == "CA",
+                    ),
                 )
             }
             val info = CameraBundleInfo(

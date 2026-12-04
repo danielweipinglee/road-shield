@@ -9,6 +9,7 @@ data class GpsFix(
     val timestampMs: Long,
 ) {
     val speedMph: Int get() = (speedMps * 2.23694).toInt()
+    val speedMphExact: Double get() = speedMps * 2.23694
 }
 
 enum class AlertSourceType {
@@ -36,6 +37,7 @@ data class CameraRecord(
     val sourceId: String,
     val lastSourceCheckAt: String,
     val isSynthetic: Boolean = false,
+    val enforcesRightTurnOnRed: Boolean = false,
 )
 
 data class MySpot(
@@ -48,6 +50,7 @@ data class MySpot(
     val sharingVisibility: SharingVisibility = SharingVisibility.PRIVATE,
     val isCommunityContributed: Boolean = false,
     val alertRadiusMeters: Int = 400,
+    val useDynamicDistance: Boolean = true,
     val enforcedBearingDeg: Double? = null,
     val enabled: Boolean = true,
     val customVoicePrompt: String? = null,
@@ -60,6 +63,7 @@ data class AlertEvent(
     val subtitle: String,
     val voicePrompt: String,
     val distanceMeters: Double,
+    val isSpeedEscalated: Boolean = false,
 )
 
 object FreeTierPolicy {

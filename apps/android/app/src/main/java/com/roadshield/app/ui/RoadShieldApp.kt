@@ -74,6 +74,8 @@ fun RoadShieldApp(
     onToggleCommunitySpots: (Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit,
     onSelectWarningLeadSeconds: (Int) -> Unit,
+    onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
+    onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -142,6 +144,8 @@ fun RoadShieldApp(
                     onToggleCommunitySpots = onToggleCommunitySpots,
                     onToggleVoiceAlerts = onToggleVoiceAlerts,
                     onSelectWarningLeadSeconds = onSelectWarningLeadSeconds,
+                    onSelectSpeedThresholdOffsetMph = onSelectSpeedThresholdOffsetMph,
+                    onToggleOnlyAlertWhenOverThreshold = onToggleOnlyAlertWhenOverThreshold,
                     onTestVoiceAlert = onTestVoiceAlert,
                 )
             }
@@ -177,7 +181,7 @@ private fun DriveScreen(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "${state.gpsStatus} · $cameraCount verified Bay Area cameras",
+                text = "${state.gpsStatus} · ${state.gpsPowerMode} · $cameraCount verified cameras",
                 color = RoadShieldColors.TextSecondary,
                 fontSize = 13.sp,
             )
@@ -564,6 +568,8 @@ private fun SettingsScreen(
     onToggleCommunitySpots: (Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit,
     onSelectWarningLeadSeconds: (Int) -> Unit,
+    onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
+    onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -648,7 +654,40 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingRow("Background Protection", if (sessionState.isActive) "Active (Foreground Service)" else "Standby")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+            ) {
+                Text("Speed Alert Threshold (+MPH over limit)", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text("Default +8 mph gives a safe buffer below CA's 11 mph AB 645 trigger", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "+0", 5 to "+5", 8 to "+8", 10 to "+10").forEach { (offset, label) ->
+                        FilterChip(
+                            selected = userSettings.speedThresholdOffsetMph == offset,
+                            onClick = { onSelectSpeedThresholdOffsetMph(offset) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Quiet when under speed threshold", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
+                    Switch(
+                        checked = userSettings.onlyAlertWhenOverSpeedThreshold,
+                        onCheckedChange = onToggleOnlyAlertWhenOverThreshold,
+                    )
+                }
+            }
+        }
+        item {
+            SettingRow("Background Protection", if (sessionState.isActive) "Active (${sessionState.gpsPowerMode})" else "Standby")
         }
         item {
             SettingRow(

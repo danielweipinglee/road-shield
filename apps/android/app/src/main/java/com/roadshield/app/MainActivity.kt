@@ -89,6 +89,12 @@ class MainActivity : ComponentActivity() {
                     onSelectWarningLeadSeconds = { sec ->
                         UserSettingsStore.update(this) { it.copy(warningLeadSeconds = sec) }
                     },
+                    onSelectSpeedThresholdOffsetMph = { offset ->
+                        UserSettingsStore.update(this) { it.copy(speedThresholdOffsetMph = offset) }
+                    },
+                    onToggleOnlyAlertWhenOverThreshold = { quiet ->
+                        UserSettingsStore.update(this) { it.copy(onlyAlertWhenOverSpeedThreshold = quiet) }
+                    },
                     onTestVoiceAlert = {
                         testAudioManager.speakAlert("Road Shield audio test. Verified speed camera ahead, 30 miles per hour.")
                     },

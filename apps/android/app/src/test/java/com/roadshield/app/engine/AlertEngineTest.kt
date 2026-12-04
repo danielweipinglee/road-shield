@@ -96,4 +96,37 @@ class AlertEngineTest {
         assertEquals(AlertSourceType.COMMUNITY_SPOT, events[0].sourceType)
         assertTrue(events[0].voicePrompt.contains("Community awareness spot ahead"))
     }
+
+    @Test
+    fun escalatesOrSuppressesSpeedAlertBasedOnThresholdAndWarnsRightTurnOnRed() {
+        // 30 mph limit + 8 mph offset = 38 mph trigger. 18.0 m/s = 40.3 mph (escalated)
+        val fastFix = GpsFix(37.78100, -122.46350, 18.0, 90.0, 5.0, 800_000L)
+        val escalated = AlertEngine().evaluate(fastFix, listOf(activeCamera), emptyList(), speedThresholdOffsetMph = 8)
+        assertEquals(1, escalated.size)
+        assertTrue(escalated[0].isSpeedEscalated)
+        assertTrue(escalated[0].voicePrompt.contains("Slow down"))
+
+        // 13.0 m/s = 29.1 mph -> suppressed when quiet mode is enabled
+        val slowFix = GpsFix(37.78100, -122.46350, 13.0, 90.0, 5.0, 900_000L)
+        val quiet = AlertEngine().evaluate(
+            slowFix,
+            listOf(activeCamera),
+            emptyList(),
+            speedThresholdOffsetMph = 8,
+            onlyAlertWhenOverSpeedThreshold = true,
+        )
+        assertTrue(quiet.isEmpty())
+
+        // CA red-light camera right-turn-on-red voice reminder (within 234m urban dynamic window at 13 m/s)
+        val redLightCam = activeCamera.copy(
+            id = "syn-rl-ca",
+            category = "red_light",
+            postedSpeedLimitMph = null,
+            enforcesRightTurnOnRed = true,
+        )
+        val rlFix = GpsFix(37.78100, -122.46200, 13.0, 90.0, 5.0, 950_000L)
+        val rlEvents = AlertEngine().evaluate(rlFix, listOf(redLightCam), emptyList())
+        assertEquals(1, rlEvents.size)
+        assertTrue(rlEvents[0].voicePrompt.contains("Full stop required on right turn"))
+    }
 }

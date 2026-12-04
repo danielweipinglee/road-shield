@@ -9,6 +9,8 @@ data class UserSettings(
     val includeCommunitySpots: Boolean = true,
     val warningLeadSeconds: Int = 18,
     val voiceAlertsEnabled: Boolean = true,
+    val speedThresholdOffsetMph: Int = 8,
+    val onlyAlertWhenOverSpeedThreshold: Boolean = false,
 )
 
 object UserSettingsStore {
@@ -16,6 +18,8 @@ object UserSettingsStore {
     private const val KEY_COMMUNITY = "include_community_spots"
     private const val KEY_LEAD_SEC = "warning_lead_seconds"
     private const val KEY_VOICE = "voice_alerts_enabled"
+    private const val KEY_SPEED_OFFSET = "speed_threshold_offset_mph"
+    private const val KEY_QUIET_UNDER = "only_alert_when_over_speed_threshold"
 
     private val _settings = MutableStateFlow(UserSettings())
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
@@ -26,6 +30,8 @@ object UserSettingsStore {
             includeCommunitySpots = prefs.getBoolean(KEY_COMMUNITY, true),
             warningLeadSeconds = prefs.getInt(KEY_LEAD_SEC, 18),
             voiceAlertsEnabled = prefs.getBoolean(KEY_VOICE, true),
+            speedThresholdOffsetMph = prefs.getInt(KEY_SPEED_OFFSET, 8),
+            onlyAlertWhenOverSpeedThreshold = prefs.getBoolean(KEY_QUIET_UNDER, false),
         )
     }
 
@@ -36,6 +42,8 @@ object UserSettingsStore {
             .putBoolean(KEY_COMMUNITY, updated.includeCommunitySpots)
             .putInt(KEY_LEAD_SEC, updated.warningLeadSeconds)
             .putBoolean(KEY_VOICE, updated.voiceAlertsEnabled)
+            .putInt(KEY_SPEED_OFFSET, updated.speedThresholdOffsetMph)
+            .putBoolean(KEY_QUIET_UNDER, updated.onlyAlertWhenOverSpeedThreshold)
             .apply()
     }
 }

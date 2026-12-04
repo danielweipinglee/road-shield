@@ -42,6 +42,7 @@ data class DrivingSessionState(
     val isActive: Boolean = false,
     val isSyntheticReplay: Boolean = false,
     val gpsStatus: String = "Standby",
+    val gpsPowerMode: String = "Eco 4s",
     val speedMph: Int = 0,
     val lastLat: Double? = null,
     val lastLon: Double? = null,
@@ -65,6 +66,7 @@ class DrivingSessionForegroundService : Service() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var verifiedCameras: List<CameraRecord>
     private var locationCallback: LocationCallback? = null
+    private var isHighPrecisionMode: Boolean = false
     private var replayJob: Job? = null
 
     override fun onCreate() {
@@ -116,13 +118,26 @@ class DrivingSessionForegroundService : Service() {
     private fun startLiveLocationUpdates() {
         replayJob?.cancel()
         alertEngine.reset()
+        isHighPrecisionMode = false
         DrivingSessionBus.update {
-            it.copy(isActive = true, isSyntheticReplay = false, gpsStatus = "Acquiring GPS")
+            it.copy(isActive = true, isSyntheticReplay = false, gpsStatus = "Acquiring GPS", gpsPowerMode = "Eco 4s")
         }
+        applyAdaptiveGpsRequest(highPrecision = false)
+    }
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-            .setMinUpdateIntervalMillis(500L)
-            .build()
+    @SuppressLint("MissingPermission")
+    private fun applyAdaptiveGpsRequest(highPrecision: Boolean) {
+        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
+        isHighPrecisionMode = highPrecision
+        val request = if (highPrecision) {
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+                .setMinUpdateIntervalMillis(500L)
+                .build()
+        } else {
+            LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 4000L)
+                .setMinUpdateIntervalMillis(2000L)
+                .build()
+        }
 
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
@@ -140,11 +155,15 @@ class DrivingSessionForegroundService : Service() {
                         fix = fix,
                         cameras = verifiedCameras,
                         statusLabel = "GPS Locked (±${loc.accuracy.toInt()}m)",
+                        adaptPower = true,
                     )
                 }
             }
         }
         fusedLocationClient.requestLocationUpdates(request, locationCallback!!, Looper.getMainLooper())
+        DrivingSessionBus.update {
+            it.copy(gpsPowerMode = if (highPrecision) "Precision 1s" else "Eco 4s")
+        }
     }
 
     private fun startSyntheticReplay() {
@@ -183,6 +202,7 @@ class DrivingSessionForegroundService : Service() {
         fix: GpsFix,
         cameras: List<CameraRecord>,
         statusLabel: String,
+        adaptPower: Boolean = false,
     ) {
         val db = RoadShieldDatabase.getInstance(this)
         val spots = db.mySpotDao().getAll().map { it.toDomain() }
@@ -193,7 +213,15 @@ class DrivingSessionForegroundService : Service() {
             mySpots = spots,
             includeCommunitySpots = prefs.includeCommunitySpots,
             warningLeadSeconds = prefs.warningLeadSeconds,
+            speedThresholdOffsetMph = prefs.speedThresholdOffsetMph,
+            onlyAlertWhenOverSpeedThreshold = prefs.onlyAlertWhenOverSpeedThreshold,
         )
+        if (adaptPower) {
+            val needHigh = alertEngine.needsHighPrecisionGps(fix.lat, fix.lon, cameras, spots)
+            if (needHigh != isHighPrecisionMode) {
+                applyAdaptiveGpsRequest(highPrecision = needHigh)
+            }
+        }
         val topAlert = events.firstOrNull()
         if (topAlert != null && prefs.voiceAlertsEnabled) {
             audioManager.speakAlert(topAlert.voicePrompt)
