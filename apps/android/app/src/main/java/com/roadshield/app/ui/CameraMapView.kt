@@ -97,3 +97,76 @@ fun BayAreaCameraMapView(
         },
     )
 }
+
+/**
+ * Interactive MapLibre pin picker: tap anywhere on the map (or pan/zoom) to choose
+ * exact coordinates for a new My Spot without typing latitude/longitude manually.
+ */
+@Composable
+fun SpotPinPickerMapView(
+    initialLat: Double,
+    initialLon: Double,
+    onLocationSelected: (Double, Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val mapView = remember {
+        MapLibre.getInstance(context)
+        MapView(context).apply { onCreate(null) }
+    }
+
+    DisposableEffect(lifecycleOwner, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
+    AndroidView(
+        factory = {
+            mapView.apply {
+                getMapAsync { map ->
+                    map.setStyle("https://tiles.openfreemap.org/styles/dark") {
+                        map.cameraPosition = CameraPosition.Builder()
+                            .target(LatLng(initialLat, initialLon))
+                            .zoom(13.5)
+                            .build()
+
+                        fun dropPin(latLng: LatLng) {
+                            @Suppress("DEPRECATION")
+                            map.clear()
+                            @Suppress("DEPRECATION")
+                            map.addMarker(
+                                MarkerOptions()
+                                    .position(latLng)
+                                    .title("Selected Spot"),
+                            )
+                            onLocationSelected(latLng.latitude, latLng.longitude)
+                        }
+
+                        dropPin(LatLng(initialLat, initialLon))
+                        map.addOnMapClickListener { point ->
+                            dropPin(point)
+                            true
+                        }
+                    }
+                }
+            }
+        },
+        modifier = modifier,
+    )
+}

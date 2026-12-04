@@ -557,17 +557,66 @@ private fun MySpotsScreen(
         var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLat)) }
         var lonText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLon)) }
         var shareWithCommunity by remember { mutableStateOf(true) }
+        var showMapPicker by remember { mutableStateOf(false) }
 
+        if (showMapPicker) {
+            var pickedLat by remember { mutableStateOf(latText.toDoubleOrNull() ?: defaultLat) }
+            var pickedLon by remember { mutableStateOf(lonText.toDoubleOrNull() ?: defaultLon) }
+            AlertDialog(
+                onDismissRequest = { showMapPicker = false },
+                title = { Text("Tap Map to Drop Pin") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = String.format(Locale.US, "Selected: %.5f, %.5f", pickedLat, pickedLon),
+                            color = RoadShieldColors.AccentPrimary,
+                            fontSize = 12.sp,
+                        )
+                        SpotPinPickerMapView(
+                            initialLat = pickedLat,
+                            initialLon = pickedLon,
+                            onLocationSelected = { lat, lon ->
+                                pickedLat = lat
+                                pickedLon = lon
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(320.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            latText = String.format(Locale.US, "%.5f", pickedLat)
+                            lonText = String.format(Locale.US, "%.5f", pickedLon)
+                            showMapPicker = false
+                        },
+                    ) { Text("Use Pin Location") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showMapPicker = false }) { Text("Cancel") }
+                },
+            )
+        } else {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = { Text("Add My Spot") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (currentLocation != null) "Pre-filled from your live GPS" else "No GPS fix yet — edit coordinates or start a session",
+                        text = if (currentLocation != null) "Pre-filled from your live GPS" else "Tap Pick on Map or enter coordinates",
                         color = RoadShieldColors.AccentPrimary,
                         fontSize = 12.sp,
                     )
+                    OutlinedButton(
+                        onClick = { showMapPicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.Map, contentDescription = null)
+                        Text(" Pick Location on Map")
+                    }
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
@@ -646,6 +695,7 @@ private fun MySpotsScreen(
                 TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
             },
         )
+        }
     }
 }
 
