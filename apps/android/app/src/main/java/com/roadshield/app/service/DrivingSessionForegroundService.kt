@@ -18,11 +18,14 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.roadshield.app.audio.AudioAlertManager
+import com.roadshield.app.data.CameraBundleRepository
 import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
+import com.roadshield.app.data.UserSettingsStore
 import com.roadshield.app.data.toDomain
 import com.roadshield.app.engine.AlertEngine
 import com.roadshield.app.engine.AlertEvent
+import com.roadshield.app.engine.CameraRecord
 import com.roadshield.app.engine.GpsFix
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,8 +43,10 @@ data class DrivingSessionState(
     val isSyntheticReplay: Boolean = false,
     val gpsStatus: String = "Standby",
     val speedMph: Int = 0,
+    val lastLat: Double? = null,
+    val lastLon: Double? = null,
     val activeAlert: AlertEvent? = null,
-    val dbStatus: String = "Synthetic test bundle loaded",
+    val dbStatus: String = "Loading verified Bay Area database...",
 )
 
 object DrivingSessionBus {
@@ -58,13 +63,20 @@ class DrivingSessionForegroundService : Service() {
     private val alertEngine = AlertEngine()
     private lateinit var audioManager: AudioAlertManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private lateinit var verifiedCameras: List<CameraRecord>
     private var locationCallback: LocationCallback? = null
     private var replayJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
+        UserSettingsStore.init(this)
         audioManager = AudioAlertManager(this)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        val bundle = CameraBundleRepository.loadVerifiedBundle(this)
+        verifiedCameras = bundle.cameras
+        DrivingSessionBus.update {
+            it.copy(dbStatus = "${bundle.cameras.size} verified SF cameras · ${bundle.releaseVersion}")
+        }
         ensureChannel()
     }
 
@@ -80,7 +92,7 @@ class DrivingSessionForegroundService : Service() {
                 startSyntheticReplay()
             }
             else -> {
-                promoteToForeground("Driving protection active")
+                promoteToForeground("Driving protection active (${verifiedCameras.size} verified cameras)")
                 startLiveLocationUpdates()
             }
         }
@@ -123,7 +135,13 @@ class DrivingSessionForegroundService : Service() {
                     accuracyM = loc.accuracy.toDouble(),
                     timestampMs = loc.time,
                 )
-                scope.launch { processFix(fix, "GPS Locked (±${loc.accuracy.toInt()}m)") }
+                scope.launch {
+                    processFix(
+                        fix = fix,
+                        cameras = verifiedCameras,
+                        statusLabel = "GPS Locked (±${loc.accuracy.toInt()}m)",
+                    )
+                }
             }
         }
         fusedLocationClient.requestLocationUpdates(request, locationCallback!!, Looper.getMainLooper())
@@ -150,29 +168,42 @@ class DrivingSessionForegroundService : Service() {
                     accuracyM = 5.0,
                     timestampMs = System.currentTimeMillis(),
                 )
-                processFix(fix, "Synthetic Replay (Step $i/$steps)")
+                processFix(
+                    fix = fix,
+                    cameras = SyntheticVerticalSliceFixtures.cameras,
+                    statusLabel = "Synthetic Replay (Step $i/$steps)",
+                )
                 delay(1500L)
             }
             DrivingSessionBus.update { it.copy(gpsStatus = "Synthetic Replay Complete") }
         }
     }
 
-    private suspend fun processFix(fix: GpsFix, statusLabel: String) {
+    private suspend fun processFix(
+        fix: GpsFix,
+        cameras: List<CameraRecord>,
+        statusLabel: String,
+    ) {
         val db = RoadShieldDatabase.getInstance(this)
         val spots = db.mySpotDao().getAll().map { it.toDomain() }
+        val prefs = UserSettingsStore.settings.value
         val events = alertEngine.evaluate(
             fix = fix,
-            cameras = SyntheticVerticalSliceFixtures.cameras,
+            cameras = cameras,
             mySpots = spots,
+            includeCommunitySpots = prefs.includeCommunitySpots,
+            warningLeadSeconds = prefs.warningLeadSeconds,
         )
         val topAlert = events.firstOrNull()
-        if (topAlert != null) {
+        if (topAlert != null && prefs.voiceAlertsEnabled) {
             audioManager.speakAlert(topAlert.voicePrompt)
         }
         DrivingSessionBus.update {
             it.copy(
                 gpsStatus = statusLabel,
                 speedMph = fix.speedMph,
+                lastLat = fix.lat,
+                lastLon = fix.lon,
                 activeAlert = topAlert ?: it.activeAlert,
             )
         }
@@ -182,7 +213,7 @@ class DrivingSessionForegroundService : Service() {
         replayJob?.cancel()
         locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
         DrivingSessionBus.update {
-            DrivingSessionState(isActive = false, gpsStatus = "Standby")
+            it.copy(isActive = false, isSyntheticReplay = false, gpsStatus = "Standby", activeAlert = null)
         }
     }
 

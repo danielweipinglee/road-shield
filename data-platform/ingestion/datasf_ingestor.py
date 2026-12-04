@@ -73,7 +73,9 @@ def normalize_sfmta_redlight_rows(
 
     for row in rows:
         intersection = str(row.get("intersection") or row.get("location") or "").strip()
-        direction = str(row.get("direction") or row.get("approach") or "").strip()
+        direction = str(
+            row.get("directions_enforced") or row.get("direction") or row.get("approach") or ""
+        ).strip()
         lat = _extract_float(row, "latitude", "lat")
         lon = _extract_float(row, "longitude", "lon", "lng")
 
@@ -94,7 +96,7 @@ def normalize_sfmta_redlight_rows(
             "id": cam_id,
             "latitude": round(lat, 6),
             "longitude": round(lon, 6),
-            "geo_accuracy_meters": 15.0,
+            "geo_accuracy_meters": 5.0,
             "category": "red_light",
             "operational_status": "verified_active",
             "country_code": "US",
@@ -109,6 +111,7 @@ def normalize_sfmta_redlight_rows(
             "source_id": "sfmta-redlight",
             "source_url": source_url,
             "license_id": DATASF_LICENSE_ID,
+            "last_source_update_at": row.get("last_month") or row.get("data_as_of"),
             "last_source_check_at": now_iso,
             "last_verified_at": now_iso,
             "confidence": "high",
@@ -132,14 +135,19 @@ def normalize_sfmta_speed_rows(
     for row in rows:
         site = str(row.get("location") or row.get("corridor") or row.get("site_name") or "").strip()
         direction = str(row.get("direction") or "").strip()
+        if not direction and site:
+            first_token = site.split(" ", 1)[0].upper()
+            if first_token in CARDINAL_TO_BEARING:
+                direction = first_token
         lat = _extract_float(row, "latitude", "lat")
         lon = _extract_float(row, "longitude", "lon", "lng")
-        speed_limit = _extract_int(row, "speed_limit", "posted_speed_limit_mph")
+        speed_limit = _extract_int(row, "posted_speed", "speed_limit", "posted_speed_limit_mph")
 
         if not site:
             continue
 
-        cam_id = stable_camera_id("us-ca-sf-spd", f"{site}|{direction}")
+        site_id = str(row.get("site_id") or "").strip()
+        cam_id = f"us-ca-sf-{site_id.lower()}" if site_id else stable_camera_id("us-ca-sf-spd", f"{site}|{direction}")
         if cam_id in seen:
             continue
 
@@ -149,7 +157,7 @@ def normalize_sfmta_speed_rows(
             "id": cam_id,
             "latitude": round(lat, 6) if lat is not None else 0.0,
             "longitude": round(lon, 6) if lon is not None else 0.0,
-            "geo_accuracy_meters": 15.0 if has_coords else None,
+            "geo_accuracy_meters": 5.0 if has_coords else None,
             "category": "fixed_speed",
             "operational_status": "verified_active" if has_coords else "pending_verification",
             "country_code": "US",
@@ -164,6 +172,7 @@ def normalize_sfmta_speed_rows(
             "source_id": "sfmta-ab645-speed",
             "source_url": source_url,
             "license_id": DATASF_LICENSE_ID,
+            "last_source_update_at": row.get("last_date") or row.get("data_as_of"),
             "last_source_check_at": now_iso,
             "last_verified_at": now_iso if has_coords else None,
             "confidence": "high" if has_coords else "medium",

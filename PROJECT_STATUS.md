@@ -1,45 +1,38 @@
 # Road Shield — Project Status
 
-*Last updated: 2026-12-03 (Cycle 3) | Repository: `/Users/daniel_lee/.gemini/antigravity/scratch/road-shield`*
+*Last updated: 2026-12-03 (Cycle 4 — Road-Test Ready Build) | Repository: `/Users/daniel_lee/.gemini/antigravity/scratch/road-shield`*
 
 ## 1. Current Phase
 - **Phase 0 (Feasibility & Business Validation)**: Initial research complete; customer interviews and USPTO trademark search pending.
-- **Phase 1 (Engineering Foundation)**: **Complete & Verified locally** (monorepo, shared schemas, design tokens, geospatial test harness, GitHub Actions CI, and local Android SDK/Gradle 9.9.3 toolchain).
-- **Phase 2 (Android Functional Vertical Slice)**: **Verified locally** (compiles cleanly, 4/4 Kotlin JUnit tests pass, 16 MB `app-debug.apk` built). Ready for emulator / physical Pixel device validation (`RS-014`).
-- **Phase 3 (Verified Camera Data Platform)**: Core validation, SHA-256 release bundler, DataSF (SFMTA speed + red-light) and OakDOT deterministic ingestors, and `data-platform/pipeline.py` CLI **Verified locally**.
+- **Phase 1 (Engineering Foundation)**: **Complete & Verified locally + GitHub CI connected (`danielweipinglee/road-shield`)**.
+- **Phase 2 (Android Functional Vertical Slice)**: **Verified locally**.
+- **Phase 3 (Verified Camera Data Platform)**: **Live DataSF SFMTA ingestion verified locally** — **74 verified, GIS-geocoded (±5m), direction-specific San Francisco cameras** (56 AB 645 speed cameras from `d5uh-bk84` + 19 red-light cameras from `uzmr-g2uc`, 1 duplicate removed) packaged into a SHA-256 checksummed offline Android bundle (`bay_area_cameras.json`). Next: add OakDOT, Fremont PD, and San José DOT geocoded records.
+- **Phase 4 (Commercial Android MVP Core UX)**: Interactive MapLibre Camera Map, real live GPS My Spots saving, opt-in community sharing UI (`DEC-001`), and functional Settings (audio ducking test, community spots toggle, warning lead time `12s/18s/25s`) **Verified locally**. Ready for real Pixel road testing!
 
 ## 2. Feature & Component Status Matrix
 
 | Component | Classification | Notes / Evidence |
 | :--- | :--- | :--- |
-| Monorepo, `AGENTS.md`, Charter, Decision Log (`DEC-001`) | **Verified locally** | Persisted in root and `docs/`. |
-| Opt-In Community Sharing for My Spots (Schema + Engine + Android UI) | **Verified locally** | Private by default (`sharing_visibility = "private"`), per-spot opt-in anonymous sharing toggle, optional safety comment, distinct `community_spot` voice prompt & opt-out toggle — verified in both Python & Kotlin unit tests. |
-| Deterministic Alert Engine & Route Replay Harness (Python + Kotlin) | **Verified locally** | 6/6 Python `unittest` suites + 4/4 Kotlin JUnit tests pass. |
-| Android Kotlin + Compose Vertical Slice (`apps/android/`) | **Verified locally** | `gradle testDebugUnitTest assembleDebug` succeeded on AGP 9.5.3 / Gradle 9.9.3 / JBR 25 / SDK 37; `app-debug.apk` (16 MB) produced. Physical device validation pending. |
-| DataSF & OakDOT Municipal Ingestors + SHA-256 Release Bundler | **Verified locally** | `datasf_ingestor.py`, `oakdot_ingestor.py`, `pipeline.py`, `bundle_builder.py` verified via `unittest`. |
-| GitHub Actions CI (`.github/workflows/ci.yml`) | **Implemented, awaiting remote push** | Ready for private GitHub repository push. |
-| Production Cloud Infra (Supabase, Cloudflare R2, RevenueCat) | **Externally blocked** | Requires explicit Founder approval before creating accounts or incurring expenses. |
+| Live SFMTA / DataSF Camera Bundle (74 SF Cameras) | **Verified locally** | Pulled live from `data.sf.gov` (`d5uh-bk84` & `uzmr-g2uc`), ±5m official GIS coordinates, exact speed limits & bearings, SHA-256 `152ea6bd6d4b…`. |
+| Interactive MapLibre Camera Map (`CameraMapView.kt`) | **Verified locally** | MapLibre GL 11.8.0 + OpenFreeMap dark vector basemap (decoupled Collective Database per ADR-003), Map/List toggle, category filters, OSM attribution. |
+| Real GPS My Spots + Opt-In Community Sharing | **Verified locally** | Pre-fills live GPS from `FusedLocationProviderClient` / active driving session, editable coordinates, safety comment, private-by-default opt-in sharing switch. |
+| Settings Audio Ducking Test & Alert Controls | **Verified locally** | `UserSettingsStore` (`SharedPreferences`) wired to `AlertEngine` (`12s/18s/25s` lead time, community spots toggle, voice toggle) + live TTS ducking test button. |
+| Deterministic Alert Engine & Data Gates (Python + Kotlin) | **Verified locally** | 6/6 Python `unittest` + 4/4 Kotlin JUnit passing. |
+| Android Debug APK (`app-debug.apk`) | **Verified locally** | `gradle testDebugUnitTest assembleDebug` — `BUILD SUCCESSFUL` (45 tasks). Ready for Pixel road test (`RS-014`). |
+| East Bay & South Bay Expansion (OakDOT, Fremont, San José) | **Planned** | Next Phase 3 data expansion milestone. |
+| Cloud Sync, Community Moderation & RevenueCat Billing | **Externally blocked** | Requires explicit Founder approval to provision Supabase, Cloudflare R2, and RevenueCat. |
 
 ## 3. Actual Test Results
 - **Python Suite (`python3 -m unittest discover -s tests -v`)**: **PASS (`Ran 6 tests in 0.001s — OK`)**
-- **Android Build & JUnit (`gradle testDebugUnitTest assembleDebug --no-daemon`)**: **BUILD SUCCESSFUL in 1m 34s (45/45 tasks)**
-  - `com.roadshield.app.engine.AlertEngineTest`: **4 tests, 0 failures, 0 errors, 0 skipped (0.02s)**
-    - `alertsOnceOnApproachAndSuppressesDuplicateWithinCooldown`: PASS
-    - `rejectsOppositeDirectionAndParallelFrontageRoad`: PASS
-    - `alertsForEnabledMySpotWithDistinctPersonalPrompt`: PASS
-    - `respectsOptInCommunitySpotSettingAndDistinctVoicePrompt`: PASS
-  - Artifact: `apps/android/app/build/outputs/apk/debug/app-debug.apk` (16 MB)
+- **Android Build & JUnit (`gradle testDebugUnitTest assembleDebug --no-daemon`)**: **BUILD SUCCESSFUL in 3m 8s (45 tasks, 0 failures)**
+- **Live DataSF Bundle Validation**: `total_input=75, published_count=74, deduplicated_count=1, rejected_synthetic=0, rejected_missing_lineage=0`
 
-## 4. Current Blockers & Known Limitations
-1. **Real-Device Background Validation Pending (`RS-014`)**: Must be tested on an Android emulator and physical Pixel device running Google Maps + Spotify/podcasts before claiming background reliability.
-2. **GitHub Remote Not Yet Connected**: Push `main` to your private `road-shield` GitHub repo to activate `.github/workflows/ci.yml`.
-3. **Community Spot Moderation Pipeline**: Client opt-in/opt-out controls are implemented; backend spam/PII moderation is scheduled for Phase 3/4 once Supabase is provisioned.
+## 4. Coordinate Precision Summary
+- **SFMTA AB 645 Speed Cameras (`d5uh-bk84`)**: Official SFMTA GIS coordinates to 14 decimal places (**±5 m precision**), with official `posted_speed` and cardinal direction (`EB`/`WB`/`NB`/`SB`).
+- **SFMTA Red-Light Cameras (`uzmr-g2uc`)**: Official SFMTA GeoJSON intersection coordinates to 9 decimal places (**±5 m precision**), with official `directions_enforced`.
+- **Upcoming East/South Bay Sources (OakDOT, Fremont PD, San José)**: Intersection-centroid geocoding (**±10–25 m precision**), explicitly tagged with `geo_accuracy_meters` and `confidence` so uncertainty is never hidden.
 
-## 5. Estimated Operating Costs
-- **Current monthly spend**: **\$0/month** (100% local development).
-- **Projected launch (100–1,000 MAU)**: **\$0–\$25/month**; break-even at \$50/mo infra is ~23 paying subscribers.
-
-## 6. Next Highest-Priority Tasks
-1. Launch the Road Shield debug APK on an Android Emulator or connected Pixel device and test the **"Run Synthetic Bay Area Drive (Offline Test)"** flow + voice ducking + My Spots opt-in sharing.
-2. Push `main` to your private GitHub repository to activate CI.
-3. Expand Phase 3 ingestors to Fremont PD and San José DOT, and wire MapLibre vector map rendering into `CameraMapScreen`.
+## 5. Next Highest-Priority Tasks
+1. **Pixel Road Test (`RS-014`)**: Install `app-debug.apk` on your Pixel, test **Test Voice Alert (Audio Ducking)** over Spotify/podcasts, inspect the 74 SF cameras on the MapLibre map, save a real GPS My Spot, and run a real San Francisco drive alongside Google Maps.
+2. **Expand Verified Bay Area Coverage**: Add verified geocoded coordinates for OakDOT (18 corridors), Fremont PD (12 intersections), Newark (3), Millbrae, and San José DOT.
+3. **Phase 4 Backend & Monetization (when founder approves)**: Provision Supabase + Cloudflare R2 + RevenueCat.

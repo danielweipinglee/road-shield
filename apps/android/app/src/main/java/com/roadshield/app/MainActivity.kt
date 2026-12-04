@@ -1,6 +1,7 @@
 package com.roadshield.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -9,10 +10,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.location.LocationServices
+import com.roadshield.app.audio.AudioAlertManager
+import com.roadshield.app.data.CameraBundleRepository
 import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
+import com.roadshield.app.data.UserSettingsStore
 import com.roadshield.app.service.DrivingSessionBus
 import com.roadshield.app.service.DrivingSessionForegroundService
 import com.roadshield.app.ui.RoadShieldApp
@@ -20,13 +27,20 @@ import com.roadshield.app.ui.RoadShieldTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var lastKnownLocation by mutableStateOf<Pair<Double, Double>?>(null)
+    private lateinit var testAudioManager: AudioAlertManager
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { /* Permissions requested; user sees live status on Drive screen */ }
+    ) { refreshLastKnownLocation() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UserSettingsStore.init(this)
+        testAudioManager = AudioAlertManager(this)
+        val cameraBundle = CameraBundleRepository.loadVerifiedBundle(this)
         requestRequiredPermissions()
+        refreshLastKnownLocation()
 
         val db = RoadShieldDatabase.getInstance(this)
         lifecycleScope.launch {
@@ -39,10 +53,19 @@ class MainActivity : ComponentActivity() {
             RoadShieldTheme {
                 val sessionState by DrivingSessionBus.state.collectAsState()
                 val spots by db.mySpotDao().observeAll().collectAsState(initial = emptyList())
+                val userSettings by UserSettingsStore.settings.collectAsState()
+                val liveCoord = if (sessionState.lastLat != null && sessionState.lastLon != null) {
+                    sessionState.lastLat!! to sessionState.lastLon!!
+                } else {
+                    lastKnownLocation
+                }
 
                 RoadShieldApp(
                     sessionState = sessionState,
+                    cameraBundle = cameraBundle,
                     spots = spots,
+                    userSettings = userSettings,
+                    currentLocation = liveCoord,
                     onStartLiveSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_LIVE) },
                     onStartSyntheticReplay = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_SYNTHETIC) },
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
@@ -57,8 +80,39 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onDeleteSpot = { id -> lifecycleScope.launch { db.mySpotDao().deleteById(id) } },
+                    onToggleCommunitySpots = { enabled ->
+                        UserSettingsStore.update(this) { it.copy(includeCommunitySpots = enabled) }
+                    },
+                    onToggleVoiceAlerts = { enabled ->
+                        UserSettingsStore.update(this) { it.copy(voiceAlertsEnabled = enabled) }
+                    },
+                    onSelectWarningLeadSeconds = { sec ->
+                        UserSettingsStore.update(this) { it.copy(warningLeadSeconds = sec) }
+                    },
+                    onTestVoiceAlert = {
+                        testAudioManager.speakAlert("Road Shield audio test. Verified speed camera ahead, 30 miles per hour.")
+                    },
                 )
             }
+        }
+    }
+
+    override fun onDestroy() {
+        testAudioManager.shutdown()
+        super.onDestroy()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refreshLastKnownLocation() {
+        try {
+            LocationServices.getFusedLocationProviderClient(this).lastLocation
+                .addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        lastKnownLocation = loc.latitude to loc.longitude
+                    }
+                }
+        } catch (_: SecurityException) {
+            // Permission not yet granted
         }
     }
 

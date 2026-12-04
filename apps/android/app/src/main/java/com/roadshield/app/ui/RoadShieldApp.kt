@@ -25,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -43,20 +44,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.roadshield.app.data.CameraBundleInfo
 import com.roadshield.app.data.MySpotEntity
-import com.roadshield.app.data.SyntheticVerticalSliceFixtures
+import com.roadshield.app.data.UserSettings
 import com.roadshield.app.engine.AlertSourceType
 import com.roadshield.app.engine.FreeTierPolicy
 import com.roadshield.app.service.DrivingSessionState
+import java.util.Locale
 import java.util.UUID
 
 @Composable
 fun RoadShieldApp(
     sessionState: DrivingSessionState,
+    cameraBundle: CameraBundleInfo,
     spots: List<MySpotEntity>,
+    userSettings: UserSettings,
+    currentLocation: Pair<Double, Double>?,
     onStartLiveSession: () -> Unit,
     onStartSyntheticReplay: () -> Unit,
     onStopSession: () -> Unit,
@@ -64,6 +71,10 @@ fun RoadShieldApp(
     onToggleSpot: (String, Boolean) -> Unit,
     onToggleSpotSharing: (String, Boolean) -> Unit,
     onDeleteSpot: (String) -> Unit,
+    onToggleCommunitySpots: (Boolean) -> Unit,
+    onToggleVoiceAlerts: (Boolean) -> Unit,
+    onSelectWarningLeadSeconds: (Int) -> Unit,
+    onTestVoiceAlert: () -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -107,19 +118,32 @@ fun RoadShieldApp(
             when (selectedTab) {
                 0 -> DriveScreen(
                     state = sessionState,
+                    cameraCount = cameraBundle.cameras.size,
                     onStartLive = onStartLiveSession,
                     onStartSynthetic = onStartSyntheticReplay,
                     onStop = onStopSession,
                 )
-                1 -> CameraMapScreen()
+                1 -> CameraMapScreen(
+                    bundle = cameraBundle,
+                    spots = spots,
+                )
                 2 -> MySpotsScreen(
                     spots = spots,
+                    currentLocation = currentLocation,
                     onAddSpot = onAddSpot,
                     onToggleSpot = onToggleSpot,
                     onToggleSpotSharing = onToggleSpotSharing,
                     onDeleteSpot = onDeleteSpot,
                 )
-                3 -> SettingsScreen(sessionState = sessionState)
+                3 -> SettingsScreen(
+                    sessionState = sessionState,
+                    cameraBundle = cameraBundle,
+                    userSettings = userSettings,
+                    onToggleCommunitySpots = onToggleCommunitySpots,
+                    onToggleVoiceAlerts = onToggleVoiceAlerts,
+                    onSelectWarningLeadSeconds = onSelectWarningLeadSeconds,
+                    onTestVoiceAlert = onTestVoiceAlert,
+                )
             }
         }
     }
@@ -128,6 +152,7 @@ fun RoadShieldApp(
 @Composable
 private fun DriveScreen(
     state: DrivingSessionState,
+    cameraCount: Int,
     onStartLive: () -> Unit,
     onStartSynthetic: () -> Unit,
     onStop: () -> Unit,
@@ -152,7 +177,7 @@ private fun DriveScreen(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "${state.gpsStatus} · ${state.dbStatus}",
+                text = "${state.gpsStatus} · $cameraCount verified Bay Area cameras",
                 color = RoadShieldColors.TextSecondary,
                 fontSize = 13.sp,
             )
@@ -176,10 +201,10 @@ private fun DriveScreen(
 
             val alert = state.activeAlert
             if (alert != null) {
-                val accent = if (alert.sourceType == AlertSourceType.VERIFIED_CAMERA) {
-                    RoadShieldColors.AlertCamera
-                } else {
-                    RoadShieldColors.AlertMySpot
+                val accent = when (alert.sourceType) {
+                    AlertSourceType.VERIFIED_CAMERA -> RoadShieldColors.AlertCamera
+                    AlertSourceType.MY_SPOT -> RoadShieldColors.AlertMySpot
+                    AlertSourceType.COMMUNITY_SPOT -> RoadShieldColors.AccentPrimary
                 }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = RoadShieldColors.SurfaceElevated),
@@ -229,34 +254,89 @@ private fun DriveScreen(
 }
 
 @Composable
-private fun CameraMapScreen() {
+private fun CameraMapScreen(
+    bundle: CameraBundleInfo,
+    spots: List<MySpotEntity>,
+) {
+    var filter by remember { mutableStateOf("all") }
+    var showMap by remember { mutableStateOf(true) }
+
+    val filtered = remember(bundle.cameras, filter) {
+        when (filter) {
+            "speed" -> bundle.cameras.filter { it.category == "fixed_speed" }
+            "red_light" -> bundle.cameras.filter { it.category == "red_light" }
+            else -> bundle.cameras
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        Text("Camera Map", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(
-            text = "Phase 2 Synthetic Fixtures · Bay Area verified feed connects in Phase 3",
-            color = RoadShieldColors.TextSecondary,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(16.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(SyntheticVerticalSliceFixtures.cameras) { cam ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = RoadShieldColors.Surface),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            text = cam.roadName ?: cam.municipality,
-                            color = RoadShieldColors.TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 16.sp,
-                        )
-                        Text(
-                            text = "${cam.category} · ${cam.operationalStatus} · Source: ${cam.sourceId}",
-                            color = RoadShieldColors.TextSecondary,
-                            fontSize = 13.sp,
-                        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("Camera Map", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "${filtered.size} verified SF cameras · SFMTA/DataSF",
+                    color = RoadShieldColors.TextSecondary,
+                    fontSize = 12.sp,
+                )
+            }
+            TextButton(onClick = { showMap = !showMap }) {
+                Text(if (showMap) "List View" else "Map View")
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = filter == "all", onClick = { filter = "all" }, label = { Text("All (${bundle.cameras.size})") })
+            FilterChip(selected = filter == "speed", onClick = { filter = "speed" }, label = { Text("Speed") })
+            FilterChip(selected = filter == "red_light", onClick = { filter = "red_light" }, label = { Text("Red Light") })
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (showMap) {
+            BayAreaCameraMapView(
+                cameras = filtered,
+                spots = spots,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp)),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Camera data: SFMTA / DataSF (${bundle.releaseVersion}) · Basemap © OpenStreetMap contributors",
+                color = RoadShieldColors.TextSecondary,
+                fontSize = 11.sp,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(filtered, key = { it.id }) { cam ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = RoadShieldColors.Surface),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(
+                                text = cam.roadName ?: cam.municipality,
+                                color = RoadShieldColors.TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                            )
+                            val speedLabel = cam.postedSpeedLimitMph?.let { " · $it MPH" } ?: ""
+                            val dirLabel = cam.enforcedBearingDeg?.let { " · ${it.toInt()}°" } ?: ""
+                            Text(
+                                text = "${cam.category.replace('_', ' ')}$speedLabel$dirLabel · ${cam.sourceId}",
+                                color = RoadShieldColors.TextSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
                 }
             }
@@ -267,6 +347,7 @@ private fun CameraMapScreen() {
 @Composable
 private fun MySpotsScreen(
     spots: List<MySpotEntity>,
+    currentLocation: Pair<Double, Double>?,
     onAddSpot: (MySpotEntity) -> Unit,
     onToggleSpot: (String, Boolean) -> Unit,
     onToggleSpotSharing: (String, Boolean) -> Unit,
@@ -333,7 +414,13 @@ private fun MySpotsScreen(
                                     )
                                 }
                                 Text(
-                                    text = "${if (isShared) "Shared anonymously" else "Private"} · ${spot.alertRadiusMeters}m radius",
+                                    text = String.format(
+                                        Locale.US,
+                                        "%s · %.5f, %.5f",
+                                        if (isShared) "Shared anonymously" else "Private",
+                                        spot.latitude,
+                                        spot.longitude,
+                                    ),
                                     color = if (isShared) RoadShieldColors.AccentPrimary else RoadShieldColors.TextSecondary,
                                     fontSize = 12.sp,
                                 )
@@ -370,15 +457,24 @@ private fun MySpotsScreen(
     }
 
     if (showAddDialog) {
+        val defaultLat = currentLocation?.first ?: 37.77490
+        val defaultLon = currentLocation?.second ?: -122.41940
         var name by remember { mutableStateOf("Personal Awareness Spot") }
         var comment by remember { mutableStateOf("") }
+        var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLat)) }
+        var lonText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLon)) }
         var shareWithCommunity by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = { Text("Add My Spot") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (currentLocation != null) "Pre-filled from your live GPS" else "No GPS fix yet — edit coordinates or start a session",
+                        color = RoadShieldColors.AccentPrimary,
+                        fontSize = 12.sp,
+                    )
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
@@ -391,6 +487,22 @@ private fun MySpotsScreen(
                         label = { Text("Comment / Safety Note (optional)") },
                         maxLines = 2,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = latText,
+                            onValueChange = { latText = it },
+                            label = { Text("Lat") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = lonText,
+                            onValueChange = { lonText = it },
+                            label = { Text("Lon") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -414,12 +526,14 @@ private fun MySpotsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val lat = latText.toDoubleOrNull() ?: defaultLat
+                        val lon = lonText.toDoubleOrNull() ?: defaultLon
                         onAddSpot(
                             MySpotEntity(
                                 id = "spot-${UUID.randomUUID().toString().take(8)}",
                                 name = name.ifBlank { "Saved Spot" },
-                                latitude = 37.78100,
-                                longitude = -122.44000,
+                                latitude = lat,
+                                longitude = lon,
                                 category = "general_awareness",
                                 comment = comment.trim().ifBlank { null },
                                 sharingVisibility = if (shareWithCommunity) "SHARED_COMMUNITY" else "PRIVATE",
@@ -443,28 +557,108 @@ private fun MySpotsScreen(
 }
 
 @Composable
-private fun SettingsScreen(sessionState: DrivingSessionState) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Settings", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Card(
-            colors = CardDefaults.cardColors(containerColor = RoadShieldColors.SurfaceElevated),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Road Shield Premium", color = RoadShieldColors.AccentPrimary, fontWeight = FontWeight.Bold)
-                Text("\$2.99/mo or \$24.99/yr · 14-day free trial", color = RoadShieldColors.TextPrimary, fontSize = 15.sp)
-                Text(
-                    "Unlimited My Spots, custom warning distances, encrypted cloud backup. Zero ads.",
-                    color = RoadShieldColors.TextSecondary,
-                    fontSize = 13.sp,
-                )
+private fun SettingsScreen(
+    sessionState: DrivingSessionState,
+    cameraBundle: CameraBundleInfo,
+    userSettings: UserSettings,
+    onToggleCommunitySpots: (Boolean) -> Unit,
+    onToggleVoiceAlerts: (Boolean) -> Unit,
+    onSelectWarningLeadSeconds: (Int) -> Unit,
+    onTestVoiceAlert: () -> Unit,
+) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("Settings", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = RoadShieldColors.SurfaceElevated),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Road Shield Premium", color = RoadShieldColors.AccentPrimary, fontWeight = FontWeight.Bold)
+                    Text("\$2.99/mo or \$24.99/yr · 14-day free trial", color = RoadShieldColors.TextPrimary, fontSize = 15.sp)
+                    Text(
+                        "Unlimited My Spots, custom warning profiles, encrypted cloud backup. Zero ads.",
+                        color = RoadShieldColors.TextSecondary,
+                        fontSize = 13.sp,
+                    )
+                }
             }
         }
-        SettingRow("Audio Coexistence", "Transient ducking (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)")
-        SettingRow("Background Protection", if (sessionState.isActive) "Active (Foreground Service)" else "Idle")
-        SettingRow("Privacy", "100% local-first. Zero continuous GPS upload.")
-        SettingRow("Database Status", sessionState.dbStatus)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Voice Alerts & Audio Ducking", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Temporarily ducks music/podcasts during alerts", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
+                }
+                Switch(checked = userSettings.voiceAlertsEnabled, onCheckedChange = onToggleVoiceAlerts)
+            }
+        }
+        item {
+            OutlinedButton(
+                onClick = onTestVoiceAlert,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Test Voice Alert (Audio Ducking)")
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Community Awareness Spots", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Hear opt-in anonymized spots shared by other drivers", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
+                }
+                Switch(checked = userSettings.includeCommunitySpots, onCheckedChange = onToggleCommunitySpots)
+            }
+        }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+            ) {
+                Text("Warning Lead Time", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(12 to "12s Standard", 18 to "18s Balanced", 25 to "25s Early").forEach { (sec, label) ->
+                        FilterChip(
+                            selected = userSettings.warningLeadSeconds == sec,
+                            onClick = { onSelectWarningLeadSeconds(sec) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            SettingRow("Background Protection", if (sessionState.isActive) "Active (Foreground Service)" else "Standby")
+        }
+        item {
+            SettingRow(
+                "Verified Camera Database",
+                "${cameraBundle.cameras.size} SF Bay Area cameras · ${cameraBundle.releaseVersion} (SHA-256: ${cameraBundle.sha256.take(12)}…)",
+            )
+        }
+        item {
+            SettingRow("Privacy", "100% local-first. Zero continuous GPS upload. My Spots private by default.")
+        }
     }
 }
 

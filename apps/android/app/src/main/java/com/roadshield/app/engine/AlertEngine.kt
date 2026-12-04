@@ -26,13 +26,14 @@ class AlertEngine(
         cameras: List<CameraRecord>,
         mySpots: List<MySpot>,
         includeCommunitySpots: Boolean = true,
+        warningLeadSeconds: Int = 18,
     ): List<AlertEvent> {
         if (fix.accuracyM > MAX_GPS_ACCURACY_M || fix.speedMps < MIN_MOVING_SPEED_MPS) {
             return emptyList()
         }
 
         val alerts = mutableListOf<AlertEvent>()
-        val cameraAlertDist = min(900.0, max(350.0, fix.speedMps * 18.0))
+        val cameraAlertDist = min(900.0, max(350.0, fix.speedMps * warningLeadSeconds.toDouble()))
 
         for (cam in cameras) {
             if (cam.operationalStatus != "verified_active") continue
