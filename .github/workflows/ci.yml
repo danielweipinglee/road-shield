@@ -1,0 +1,33 @@
+name: Road Shield CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-engine-and-data-platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run geospatial alert engine, sharing, and ingestor tests
+        run: python3 -m unittest discover -s tests -v
+
+  android-unit-tests-and-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Run Android unit tests and assemble debug APK
+        working-directory: apps/android
+        run: gradle testDebugUnitTest assembleDebug

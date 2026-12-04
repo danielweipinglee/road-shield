@@ -14,6 +14,12 @@ data class GpsFix(
 enum class AlertSourceType {
     VERIFIED_CAMERA,
     MY_SPOT,
+    COMMUNITY_SPOT,
+}
+
+enum class SharingVisibility {
+    PRIVATE,
+    SHARED_COMMUNITY,
 }
 
 data class CameraRecord(
@@ -38,6 +44,9 @@ data class MySpot(
     val latitude: Double,
     val longitude: Double,
     val category: String,
+    val comment: String? = null,
+    val sharingVisibility: SharingVisibility = SharingVisibility.PRIVATE,
+    val isCommunityContributed: Boolean = false,
     val alertRadiusMeters: Int = 400,
     val enforcedBearingDeg: Double? = null,
     val enabled: Boolean = true,

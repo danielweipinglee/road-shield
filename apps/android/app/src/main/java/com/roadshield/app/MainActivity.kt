@@ -48,6 +48,14 @@ class MainActivity : ComponentActivity() {
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
                     onAddSpot = { spot -> lifecycleScope.launch { db.mySpotDao().upsert(spot) } },
                     onToggleSpot = { id, enabled -> lifecycleScope.launch { db.mySpotDao().setEnabled(id, enabled) } },
+                    onToggleSpotSharing = { id, shared ->
+                        lifecycleScope.launch {
+                            db.mySpotDao().setSharingVisibility(
+                                id = id,
+                                visibility = if (shared) "SHARED_COMMUNITY" else "PRIVATE",
+                            )
+                        }
+                    },
                     onDeleteSpot = { id -> lifecycleScope.launch { db.mySpotDao().deleteById(id) } },
                 )
             }

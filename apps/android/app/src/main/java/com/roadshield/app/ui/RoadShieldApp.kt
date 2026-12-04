@@ -62,6 +62,7 @@ fun RoadShieldApp(
     onStopSession: () -> Unit,
     onAddSpot: (MySpotEntity) -> Unit,
     onToggleSpot: (String, Boolean) -> Unit,
+    onToggleSpotSharing: (String, Boolean) -> Unit,
     onDeleteSpot: (String) -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -115,6 +116,7 @@ fun RoadShieldApp(
                     spots = spots,
                     onAddSpot = onAddSpot,
                     onToggleSpot = onToggleSpot,
+                    onToggleSpotSharing = onToggleSpotSharing,
                     onDeleteSpot = onDeleteSpot,
                 )
                 3 -> SettingsScreen(sessionState = sessionState)
@@ -267,10 +269,12 @@ private fun MySpotsScreen(
     spots: List<MySpotEntity>,
     onAddSpot: (MySpotEntity) -> Unit,
     onToggleSpot: (String, Boolean) -> Unit,
+    onToggleSpotSharing: (String, Boolean) -> Unit,
     onDeleteSpot: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    val canAdd = FreeTierPolicy.canAddSpot(spots.size, isPremium = false)
+    val ownSpotsCount = spots.count { !it.isCommunityContributed }
+    val canAdd = FreeTierPolicy.canAddSpot(ownSpotsCount, isPremium = false)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -281,7 +285,7 @@ private fun MySpotsScreen(
             Column {
                 Text("My Spots", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "${spots.size} of ${FreeTierPolicy.MAX_FREE_MY_SPOTS} saved locations · Private on-device",
+                    text = "$ownSpotsCount of ${FreeTierPolicy.MAX_FREE_MY_SPOTS} saved · Private by default (opt-in sharing)",
                     color = RoadShieldColors.TextSecondary,
                     fontSize = 13.sp,
                 )
@@ -307,30 +311,57 @@ private fun MySpotsScreen(
         Spacer(Modifier.height(16.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(spots, key = { it.id }) { spot ->
+                val isShared = spot.sharingVisibility == "SHARED_COMMUNITY"
                 Card(
                     colors = CardDefaults.cardColors(containerColor = RoadShieldColors.Surface),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(spot.name, color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                text = "Personal reminder · ${spot.alertRadiusMeters}m radius",
-                                color = RoadShieldColors.TextSecondary,
-                                fontSize = 12.sp,
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(spot.name, color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                if (!spot.comment.isNullOrBlank()) {
+                                    Text(
+                                        text = spot.comment,
+                                        color = RoadShieldColors.TextSecondary,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text(
+                                    text = "${if (isShared) "Shared anonymously" else "Private"} · ${spot.alertRadiusMeters}m radius",
+                                    color = if (isShared) RoadShieldColors.AccentPrimary else RoadShieldColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Switch(
+                                checked = spot.enabled,
+                                onCheckedChange = { onToggleSpot(spot.id, it) },
                             )
+                            IconButton(onClick = { onDeleteSpot(spot.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete", tint = RoadShieldColors.TextSecondary)
+                            }
                         }
-                        Switch(
-                            checked = spot.enabled,
-                            onCheckedChange = { onToggleSpot(spot.id, it) },
-                        )
-                        IconButton(onClick = { onDeleteSpot(spot.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = RoadShieldColors.TextSecondary)
+                        if (!spot.isCommunityContributed) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Help other drivers (share anonymously)",
+                                    color = RoadShieldColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                )
+                                Switch(
+                                    checked = isShared,
+                                    onCheckedChange = { onToggleSpotSharing(spot.id, it) },
+                                )
+                            }
                         }
                     }
                 }
@@ -340,16 +371,45 @@ private fun MySpotsScreen(
 
     if (showAddDialog) {
         var name by remember { mutableStateOf("Personal Awareness Spot") }
+        var comment by remember { mutableStateOf("") }
+        var shareWithCommunity by remember { mutableStateOf(false) }
+
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Add My Spot (Private)") },
+            title = { Text("Add My Spot") },
             text = {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Spot Name") },
-                    singleLine = true,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Spot Name") },
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = comment,
+                        onValueChange = { comment = it },
+                        label = { Text("Comment / Safety Note (optional)") },
+                        maxLines = 2,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Share with other drivers", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                "Off (Private) by default. Shared spots are anonymized.",
+                                color = RoadShieldColors.TextSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        Switch(
+                            checked = shareWithCommunity,
+                            onCheckedChange = { shareWithCommunity = it },
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -361,6 +421,9 @@ private fun MySpotsScreen(
                                 latitude = 37.78100,
                                 longitude = -122.44000,
                                 category = "general_awareness",
+                                comment = comment.trim().ifBlank { null },
+                                sharingVisibility = if (shareWithCommunity) "SHARED_COMMUNITY" else "PRIVATE",
+                                isCommunityContributed = false,
                                 alertRadiusMeters = 400,
                                 enforcedBearingDeg = null,
                                 enabled = true,

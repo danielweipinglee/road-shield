@@ -36,4 +36,5 @@ For each candidate target (Camera or My Spot):
 
 ## 4. Distinct Voice Output Contract
 - **Verified Camera**: `"Verified fixed speed camera ahead, 35 miles per hour."` (or `"Verified red light camera ahead."`).
-- **My Spot**: `"Approaching your saved awareness location: <name>. Drive safely."` (never claims live enforcement).
+- **Private My Spot**: `"Approaching your saved awareness location: <name>. Drive safely."` (never claims live enforcement).
+- **Opt-In Community Spot**: `"Community awareness spot ahead: <name>. Drive safely."` (only evaluated when user has enabled `include_community_spots`; never claims live police or verified fixed camera).

@@ -41,6 +41,9 @@ class TestGeospatialAlertEngine(unittest.TestCase):
                 alert_radius_meters=s["alert_radius_meters"],
                 enforced_bearing_deg=s.get("enforced_bearing_deg"),
                 enabled=s["enabled"],
+                comment=s.get("comment"),
+                sharing_visibility=s.get("sharing_visibility", "private"),
+                is_community_contributed=s.get("is_community_contributed", False),
             )
             for s in self.data["my_spots"]
         ]
@@ -70,6 +73,19 @@ class TestGeospatialAlertEngine(unittest.TestCase):
         self.assertEqual(spot_events[0].source_type, "my_spot")
         self.assertIn("Approaching your saved awareness location", spot_events[0].voice_prompt)
         self.assertNotIn("police", spot_events[0].voice_prompt.lower())
+
+    def test_opt_in_community_spot_respects_user_toggle(self) -> None:
+        fix = GpsFix(37.78100, -122.43300, 13.0, 90.0, 6.0, 300000)
+
+        engine_off = AlertEngine()
+        self.assertEqual(engine_off.evaluate(fix, self.cameras, self.my_spots, include_community_spots=False), [])
+
+        engine_on = AlertEngine()
+        events = engine_on.evaluate(fix, self.cameras, self.my_spots, include_community_spots=True)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0].target_id, "syn-community-002")
+        self.assertEqual(events[0].source_type, "community_spot")
+        self.assertIn("Community awareness spot ahead", events[0].voice_prompt)
 
 
 if __name__ == "__main__":

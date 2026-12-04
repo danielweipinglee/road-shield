@@ -72,11 +72,29 @@
       "latitude": 37.78100,
       "longitude": -122.44000,
       "category": "school_crossing",
+      "comment": "Heavy pedestrian crossing 7:45-8:30 AM",
+      "sharing_visibility": "private",
+      "is_community_contributed": false,
       "alert_radius_meters": 400,
       "enforced_bearing_deg": null,
       "enabled": true,
       "created_at": "2026-12-01T08:00:00Z",
       "updated_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "syn-community-002",
+      "name": "Blind Merge Underpass",
+      "latitude": 37.78100,
+      "longitude": -122.43000,
+      "category": "road_hazard",
+      "comment": "Short merge lane; watch oncoming traffic",
+      "sharing_visibility": "shared_community",
+      "is_community_contributed": true,
+      "alert_radius_meters": 400,
+      "enforced_bearing_deg": null,
+      "enabled": true,
+      "created_at": "2026-12-02T10:00:00Z",
+      "updated_at": "2026-12-02T10:00:00Z"
     }
   ],
   "scenarios": [

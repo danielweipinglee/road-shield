@@ -54,12 +54,15 @@ class MySpotRecord:
     enforced_bearing_deg: Optional[float] = None
     enabled: bool = True
     custom_voice_prompt: Optional[str] = None
+    comment: Optional[str] = None
+    sharing_visibility: str = "private"  # "private" | "shared_community"
+    is_community_contributed: bool = False
 
 
 @dataclass(frozen=True)
 class AlertEvent:
     target_id: str
-    source_type: str  # "verified_camera" | "my_spot"
+    source_type: str  # "verified_camera" | "my_spot" | "community_spot"
     title: str
     voice_prompt: str
     distance_meters: float
@@ -101,6 +104,7 @@ class AlertEngine:
         fix: GpsFix,
         cameras: Iterable[CameraRecord],
         my_spots: Iterable[MySpotRecord],
+        include_community_spots: bool = True,
     ) -> list[AlertEvent]:
         if fix.accuracy_m > MAX_GPS_ACCURACY_M or fix.speed_mps < MIN_MOVING_SPEED_MPS:
             return []
@@ -143,9 +147,11 @@ class AlertEngine:
                 )
             )
 
-        # 2. Private personal My Spots (經常出沒點)
+        # 2. Private personal My Spots (經常出沒點) & opt-in community-shared spots
         for spot in my_spots:
             if not spot.enabled:
+                continue
+            if spot.is_community_contributed and not include_community_spots:
                 continue
             if self._in_cooldown(spot.id, fix.timestamp_ms):
                 continue
@@ -168,12 +174,19 @@ class AlertEngine:
                     continue
 
             self._last_alerted[spot.id] = fix.timestamp_ms
-            voice = spot.custom_voice_prompt or f"Approaching your saved awareness location: {spot.name}. Drive safely."
+            if spot.is_community_contributed:
+                source_type = "community_spot"
+                title = f"Community Spot: {spot.name}"
+                voice = f"Community awareness spot ahead: {spot.name}. Drive safely."
+            else:
+                source_type = "my_spot"
+                title = f"My Spot: {spot.name}"
+                voice = spot.custom_voice_prompt or f"Approaching your saved awareness location: {spot.name}. Drive safely."
             alerts.append(
                 AlertEvent(
                     target_id=spot.id,
-                    source_type="my_spot",
-                    title=f"My Spot: {spot.name}",
+                    source_type=source_type,
+                    title=title,
                     voice_prompt=voice,
                     distance_meters=round(dist, 1),
                 )

@@ -25,6 +25,7 @@ class AlertEngine(
         fix: GpsFix,
         cameras: List<CameraRecord>,
         mySpots: List<MySpot>,
+        includeCommunitySpots: Boolean = true,
     ): List<AlertEvent> {
         if (fix.accuracyM > MAX_GPS_ACCURACY_M || fix.speedMps < MIN_MOVING_SPEED_MPS) {
             return emptyList()
@@ -66,6 +67,7 @@ class AlertEngine(
 
         for (spot in mySpots) {
             if (!spot.enabled) continue
+            if (spot.isCommunityContributed && !includeCommunitySpots) continue
             if (inCooldown(spot.id, fix.timestampMs)) continue
 
             val dist = haversineMeters(fix.lat, fix.lon, spot.latitude, spot.longitude)
@@ -85,16 +87,27 @@ class AlertEngine(
             }
 
             lastAlertedAt[spot.id] = fix.timestampMs
-            val prompt = spot.customVoicePrompt
-                ?: "Approaching your saved awareness location: ${spot.name}. Drive safely."
-            alerts += AlertEvent(
-                targetId = spot.id,
-                sourceType = AlertSourceType.MY_SPOT,
-                title = "My Spot: ${spot.name}",
-                subtitle = "Personal awareness reminder",
-                voicePrompt = prompt,
-                distanceMeters = dist,
-            )
+            if (spot.isCommunityContributed) {
+                alerts += AlertEvent(
+                    targetId = spot.id,
+                    sourceType = AlertSourceType.COMMUNITY_SPOT,
+                    title = "Community Spot: ${spot.name}",
+                    subtitle = spot.comment?.takeIf { it.isNotBlank() } ?: "Community awareness reminder",
+                    voicePrompt = "Community awareness spot ahead: ${spot.name}. Drive safely.",
+                    distanceMeters = dist,
+                )
+            } else {
+                val prompt = spot.customVoicePrompt
+                    ?: "Approaching your saved awareness location: ${spot.name}. Drive safely."
+                alerts += AlertEvent(
+                    targetId = spot.id,
+                    sourceType = AlertSourceType.MY_SPOT,
+                    title = "My Spot: ${spot.name}",
+                    subtitle = spot.comment?.takeIf { it.isNotBlank() } ?: "Personal awareness reminder",
+                    voicePrompt = prompt,
+                    distanceMeters = dist,
+                )
+            }
         }
 
         return alerts.sortedBy { it.distanceMeters }

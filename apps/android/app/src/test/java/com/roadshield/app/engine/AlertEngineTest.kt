@@ -70,4 +70,30 @@ class AlertEngineTest {
         assertEquals(AlertSourceType.MY_SPOT, events[0].sourceType)
         assertTrue(events[0].voicePrompt.contains("Approaching your saved awareness location"))
     }
+
+    @Test
+    fun respectsOptInCommunitySpotSettingAndDistinctVoicePrompt() {
+        val communitySpot = MySpot(
+            id = "syn-community-002",
+            name = "Blind Merge Underpass",
+            latitude = 37.78100,
+            longitude = -122.43000,
+            category = "road_hazard",
+            comment = "Short merge lane",
+            sharingVisibility = SharingVisibility.SHARED_COMMUNITY,
+            isCommunityContributed = true,
+            alertRadiusMeters = 400,
+            enabled = true,
+        )
+        val fix = GpsFix(37.78100, -122.43300, 13.0, 90.0, 8.0, 700_000L)
+
+        val engineOff = AlertEngine()
+        assertTrue(engineOff.evaluate(fix, emptyList(), listOf(communitySpot), includeCommunitySpots = false).isEmpty())
+
+        val engineOn = AlertEngine()
+        val events = engineOn.evaluate(fix, emptyList(), listOf(communitySpot), includeCommunitySpots = true)
+        assertEquals(1, events.size)
+        assertEquals(AlertSourceType.COMMUNITY_SPOT, events[0].sourceType)
+        assertTrue(events[0].voicePrompt.contains("Community awareness spot ahead"))
+    }
 }

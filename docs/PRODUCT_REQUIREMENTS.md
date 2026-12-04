@@ -38,10 +38,14 @@ Turn-by-turn navigation, route planning, traffic congestion reporting, accident 
 - Verified critical changes distributed within 24 hours of detection.
 - Source failures surfaced within one scheduled monitoring interval.
 
-### 4.3 My Spots Privacy & UX
-- Low-friction save while parked (save current location, map pick, or search; optional default name/category).
-- Distinct voice reminder (e.g., *"Approaching your saved awareness location. Drive safely."*) clearly separated from verified automated camera alerts.
-- Private by default (local-only storage unless Premium user opts into encrypted cloud backup). Never represent historical personal observations as live enforcement.
+### 4.3 My Spots Privacy, Opt-In Sharing & UX
+- Low-friction save while parked (save current location, map pick, or search; optional default name, category, and awareness comment/note).
+- **Private by default with explicit per-spot opt-in sharing (Founder Amendment DEC-001)**: Users can choose whether to keep a My Spot private (local-only) or share it anonymously with other Road Shield drivers so drivers can help one another. Shared spots strip user identity, require moderation/spam checks, and can be revoked anytime.
+- Distinct voice reminders clearly separating all three sources:
+  - Verified camera: *"Verified speed camera ahead..."*
+  - Private My Spot: *"Approaching your saved awareness location: <name>. Drive safely."*
+  - Opt-in Community Spot: *"Community awareness spot ahead: <name>. Drive safely."* (never presented as confirmed live police or a verified fixed camera).
+- Optional encrypted cloud backup for Premium users' private spots.
 
 ### 4.4 Location, Background & Audio Engine
 - Deterministic, local-first geospatial matching (zero network/LLM dependency during driving).

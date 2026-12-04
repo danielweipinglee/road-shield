@@ -12,6 +12,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.roadshield.app.engine.CameraRecord
 import com.roadshield.app.engine.MySpot
+import com.roadshield.app.engine.SharingVisibility
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "my_spots")
@@ -21,6 +22,9 @@ data class MySpotEntity(
     val latitude: Double,
     val longitude: Double,
     val category: String,
+    val comment: String? = null,
+    val sharingVisibility: String = "PRIVATE", // "PRIVATE" | "SHARED_COMMUNITY"
+    val isCommunityContributed: Boolean = false,
     val alertRadiusMeters: Int,
     val enforcedBearingDeg: Double?,
     val enabled: Boolean,
@@ -34,6 +38,13 @@ fun MySpotEntity.toDomain() = MySpot(
     latitude = latitude,
     longitude = longitude,
     category = category,
+    comment = comment,
+    sharingVisibility = if (sharingVisibility == "SHARED_COMMUNITY") {
+        SharingVisibility.SHARED_COMMUNITY
+    } else {
+        SharingVisibility.PRIVATE
+    },
+    isCommunityContributed = isCommunityContributed,
     alertRadiusMeters = alertRadiusMeters,
     enforcedBearingDeg = enforcedBearingDeg,
     enabled = enabled,
@@ -53,6 +64,9 @@ interface MySpotDao {
 
     @Query("UPDATE my_spots SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: String, enabled: Boolean)
+
+    @Query("UPDATE my_spots SET sharingVisibility = :visibility WHERE id = :id")
+    suspend fun setSharingVisibility(id: String, visibility: String)
 
     @Query("DELETE FROM my_spots WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -121,6 +135,9 @@ object SyntheticVerticalSliceFixtures {
             latitude = 37.78100,
             longitude = -122.44000,
             category = "school_crossing",
+            comment = "Heavy pedestrian crossing 7:45-8:30 AM",
+            sharingVisibility = "PRIVATE",
+            isCommunityContributed = false,
             alertRadiusMeters = 400,
             enforcedBearingDeg = null,
             enabled = true,
