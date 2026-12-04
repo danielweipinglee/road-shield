@@ -218,7 +218,7 @@ private fun DriveScreen(
                         letterSpacing = 2.5.sp,
                     )
                     Text(
-                        text = if (state.isActive) "● Active · ${state.gpsPowerMode}" else "● Off · 0% background battery",
+                        text = if (state.isActive) "● Active · ${state.gpsPowerMode}" else "● Ready",
                         color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
@@ -918,18 +918,8 @@ private fun SettingsScreen(
         }
         item {
             SettingRow(
-                "Background Protection",
-                if (sessionState.isActive) {
-                    "Active (${sessionState.gpsPowerMode}) — protecting over other apps"
-                } else {
-                    "Off (0% battery — tap Start Driving on Drive tab to activate)"
-                },
-            )
-        }
-        item {
-            SettingRow(
                 "Verified Camera Database",
-                "${cameraBundle.cameras.size} SF Bay Area cameras · ${cameraBundle.releaseVersion} (SHA-256: ${cameraBundle.sha256.take(12)}…)",
+                "${cameraBundle.cameras.size} Bay Area cameras · ${cameraBundle.releaseVersion}",
             )
         }
         item {
