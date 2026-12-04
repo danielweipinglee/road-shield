@@ -84,7 +84,8 @@ public final class AlertEngine {
         includeCommunitySpots: Bool = true,
         warningLeadSeconds: Int = 18,
         speedThresholdOffsetMph: Int = 8,
-        onlyAlertWhenOverSpeedThreshold: Bool = false
+        onlyAlertWhenOverSpeedThreshold: Bool = false,
+        useMetricUnits: Bool = false
     ) -> [AlertEvent] {
         guard fix.accuracyM <= Self.maxGpsAccuracyM, fix.speedMps >= Self.minMovingSpeedMps else {
             return []
@@ -134,7 +135,7 @@ public final class AlertEngine {
                 targetId: cam.id,
                 sourceType: .verifiedCamera,
                 title: cam.roadName ?? "Verified Enforcement Camera",
-                voicePrompt: Self.cameraVoicePrompt(cam, isEscalated: isEscalated),
+                voicePrompt: Self.cameraVoicePrompt(cam, isEscalated: isEscalated, useMetric: useMetricUnits),
                 distanceMeters: dist,
                 isSpeedEscalated: isEscalated
             ))
@@ -239,13 +240,15 @@ public final class AlertEngine {
         return diff > 180.0 ? 360.0 - diff : diff
     }
 
-    private static func cameraVoicePrompt(_ cam: CameraRecord, isEscalated: Bool) -> String {
+    private static func cameraVoicePrompt(_ cam: CameraRecord, isEscalated: Bool, useMetric: Bool) -> String {
         switch cam.category {
         case "fixed_speed", "school_zone_speed", "work_zone_speed":
             if let limit = cam.postedSpeedLimitMph {
+                let val = useMetric ? Int((Double(limit) * 1.60934).rounded()) : limit
+                let unit = useMetric ? "kilometers per hour" : "miles per hour"
                 return isEscalated
-                    ? "Caution, verified speed camera ahead, \(limit) miles per hour. Slow down."
-                    : "Verified speed camera ahead, \(limit) miles per hour."
+                    ? "Caution, verified speed camera ahead, \(val) \(unit). Slow down."
+                    : "Verified speed camera ahead, \(val) \(unit)."
             }
             return "Verified speed camera ahead."
         case "red_light":

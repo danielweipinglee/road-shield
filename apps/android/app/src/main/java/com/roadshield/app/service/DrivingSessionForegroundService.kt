@@ -43,6 +43,7 @@ data class DrivingSessionState(
     val isSyntheticReplay: Boolean = false,
     val gpsStatus: String = "Standby",
     val gpsPowerMode: String = "Eco 4s",
+    val speedMps: Double = 0.0,
     val speedMph: Int = 0,
     val lastLat: Double? = null,
     val lastLon: Double? = null,
@@ -215,6 +216,7 @@ class DrivingSessionForegroundService : Service() {
             warningLeadSeconds = prefs.warningLeadSeconds,
             speedThresholdOffsetMph = prefs.speedThresholdOffsetMph,
             onlyAlertWhenOverSpeedThreshold = prefs.onlyAlertWhenOverSpeedThreshold,
+            useMetricUnits = prefs.useMetricUnits,
         )
         if (adaptPower) {
             val needHigh = alertEngine.needsHighPrecisionGps(fix.lat, fix.lon, cameras, spots)
@@ -229,6 +231,7 @@ class DrivingSessionForegroundService : Service() {
         DrivingSessionBus.update {
             it.copy(
                 gpsStatus = statusLabel,
+                speedMps = fix.speedMps,
                 speedMph = fix.speedMph,
                 lastLat = fix.lat,
                 lastLon = fix.lon,

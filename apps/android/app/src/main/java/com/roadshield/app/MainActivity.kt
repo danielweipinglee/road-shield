@@ -95,8 +95,17 @@ class MainActivity : ComponentActivity() {
                     onToggleOnlyAlertWhenOverThreshold = { quiet ->
                         UserSettingsStore.update(this) { it.copy(onlyAlertWhenOverSpeedThreshold = quiet) }
                     },
+                    onToggleMetricUnits = { metric ->
+                        UserSettingsStore.update(this) { it.copy(useMetricUnits = metric) }
+                    },
                     onTestVoiceAlert = {
-                        testAudioManager.speakAlert("Road Shield audio test. Verified speed camera ahead, 30 miles per hour.")
+                        val metric = UserSettingsStore.settings.value.useMetricUnits
+                        val msg = if (metric) {
+                            "Road Shield audio test. Verified speed camera ahead, 48 kilometers per hour."
+                        } else {
+                            "Road Shield audio test. Verified speed camera ahead, 30 miles per hour."
+                        }
+                        testAudioManager.speakAlert(msg)
                     },
                 )
             }

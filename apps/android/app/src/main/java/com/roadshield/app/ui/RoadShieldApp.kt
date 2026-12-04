@@ -53,6 +53,7 @@ import com.roadshield.app.data.MySpotEntity
 import com.roadshield.app.data.UserSettings
 import com.roadshield.app.engine.AlertSourceType
 import com.roadshield.app.engine.FreeTierPolicy
+import com.roadshield.app.engine.UnitsFormatter
 import com.roadshield.app.service.DrivingSessionState
 import java.util.Locale
 import java.util.UUID
@@ -76,6 +77,7 @@ fun RoadShieldApp(
     onSelectWarningLeadSeconds: (Int) -> Unit,
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
+    onToggleMetricUnits: (Boolean) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -121,6 +123,7 @@ fun RoadShieldApp(
                 0 -> DriveScreen(
                     state = sessionState,
                     cameraCount = cameraBundle.cameras.size,
+                    useMetric = userSettings.useMetricUnits,
                     onStartLive = onStartLiveSession,
                     onStartSynthetic = onStartSyntheticReplay,
                     onStop = onStopSession,
@@ -128,6 +131,7 @@ fun RoadShieldApp(
                 1 -> CameraMapScreen(
                     bundle = cameraBundle,
                     spots = spots,
+                    useMetric = userSettings.useMetricUnits,
                 )
                 2 -> MySpotsScreen(
                     spots = spots,
@@ -146,6 +150,7 @@ fun RoadShieldApp(
                     onSelectWarningLeadSeconds = onSelectWarningLeadSeconds,
                     onSelectSpeedThresholdOffsetMph = onSelectSpeedThresholdOffsetMph,
                     onToggleOnlyAlertWhenOverThreshold = onToggleOnlyAlertWhenOverThreshold,
+                    onToggleMetricUnits = onToggleMetricUnits,
                     onTestVoiceAlert = onTestVoiceAlert,
                 )
             }
@@ -157,6 +162,7 @@ fun RoadShieldApp(
 private fun DriveScreen(
     state: DrivingSessionState,
     cameraCount: Int,
+    useMetric: Boolean,
     onStartLive: () -> Unit,
     onStartSynthetic: () -> Unit,
     onStop: () -> Unit,
@@ -189,13 +195,13 @@ private fun DriveScreen(
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = "${state.speedMph}",
+                text = "${UnitsFormatter.speedValue(state.speedMps, useMetric)}",
                 color = RoadShieldColors.TextPrimary,
                 fontSize = 72.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "MPH",
+                text = UnitsFormatter.speedUnitLabel(useMetric),
                 color = RoadShieldColors.TextSecondary,
                 fontSize = 16.sp,
                 letterSpacing = 2.sp,
@@ -221,7 +227,7 @@ private fun DriveScreen(
                         Text(alert.title, color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "${alert.subtitle} · ${alert.distanceMeters.toInt()}m ahead",
+                            text = "${alert.subtitle} · ${UnitsFormatter.formatDistance(alert.distanceMeters, useMetric)} ahead",
                             color = RoadShieldColors.TextPrimary,
                             fontSize = 14.sp,
                         )
@@ -261,6 +267,7 @@ private fun DriveScreen(
 private fun CameraMapScreen(
     bundle: CameraBundleInfo,
     spots: List<MySpotEntity>,
+    useMetric: Boolean,
 ) {
     var filter by remember { mutableStateOf("all") }
     var showMap by remember { mutableStateOf(true) }
@@ -333,7 +340,9 @@ private fun CameraMapScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
                             )
-                            val speedLabel = cam.postedSpeedLimitMph?.let { " · $it MPH" } ?: ""
+                            val speedLabel = cam.postedSpeedLimitMph?.let {
+                                " · ${UnitsFormatter.speedLimitValue(it, useMetric)} ${UnitsFormatter.speedUnitLabel(useMetric)}"
+                            } ?: ""
                             val dirLabel = cam.enforcedBearingDeg?.let { " · ${it.toInt()}°" } ?: ""
                             Text(
                                 text = "${cam.category.replace('_', ' ')}$speedLabel$dirLabel · ${cam.sourceId}",
@@ -570,6 +579,7 @@ private fun SettingsScreen(
     onSelectWarningLeadSeconds: (Int) -> Unit,
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
+    onToggleMetricUnits: (Boolean) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -589,6 +599,29 @@ private fun SettingsScreen(
                         "Unlimited My Spots, custom warning profiles, encrypted cloud backup. Zero ads.",
                         color = RoadShieldColors.TextSecondary,
                         fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+            ) {
+                Text("Units (Speed & Distance)", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !userSettings.useMetricUnits,
+                        onClick = { onToggleMetricUnits(false) },
+                        label = { Text("US (MPH / mi)") },
+                    )
+                    FilterChip(
+                        selected = userSettings.useMetricUnits,
+                        onClick = { onToggleMetricUnits(true) },
+                        label = { Text("Metric (KM/H / km)") },
                     )
                 }
             }

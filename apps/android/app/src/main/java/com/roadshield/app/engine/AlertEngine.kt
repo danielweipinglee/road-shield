@@ -32,6 +32,7 @@ class AlertEngine(
         warningLeadSeconds: Int = 18,
         speedThresholdOffsetMph: Int = 8,
         onlyAlertWhenOverSpeedThreshold: Boolean = false,
+        useMetricUnits: Boolean = false,
     ): List<AlertEvent> {
         if (fix.accuracyM > MAX_GPS_ACCURACY_M || fix.speedMps < MIN_MOVING_SPEED_MPS) {
             return emptyList()
@@ -94,7 +95,7 @@ class AlertEngine(
                 sourceType = AlertSourceType.VERIFIED_CAMERA,
                 title = cameraTitle(cam),
                 subtitle = cam.roadName ?: cam.municipality,
-                voicePrompt = cameraVoicePrompt(cam, isEscalated),
+                voicePrompt = cameraVoicePrompt(cam, isEscalated, useMetricUnits),
                 distanceMeters = dist,
                 isSpeedEscalated = isEscalated,
             )
@@ -257,14 +258,16 @@ class AlertEngine(
                 else -> "Verified Enforcement Camera"
             }
 
-        private fun cameraVoicePrompt(cam: CameraRecord, isEscalated: Boolean): String =
+        private fun cameraVoicePrompt(cam: CameraRecord, isEscalated: Boolean, useMetric: Boolean): String =
             when (cam.category) {
                 "fixed_speed", "school_zone_speed", "work_zone_speed" -> {
                     if (cam.postedSpeedLimitMph != null) {
+                        val limitVal = UnitsFormatter.speedLimitValue(cam.postedSpeedLimitMph, useMetric)
+                        val unitWords = if (useMetric) "kilometers per hour" else "miles per hour"
                         if (isEscalated) {
-                            "Caution, verified speed camera ahead, ${cam.postedSpeedLimitMph} miles per hour. Slow down."
+                            "Caution, verified speed camera ahead, $limitVal $unitWords. Slow down."
                         } else {
-                            "Verified speed camera ahead, ${cam.postedSpeedLimitMph} miles per hour."
+                            "Verified speed camera ahead, $limitVal $unitWords."
                         }
                     } else {
                         "Verified speed camera ahead."

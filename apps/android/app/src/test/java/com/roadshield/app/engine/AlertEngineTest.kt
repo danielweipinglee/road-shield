@@ -129,4 +129,20 @@ class AlertEngineTest {
         assertEquals(1, rlEvents.size)
         assertTrue(rlEvents[0].voicePrompt.contains("Full stop required on right turn"))
     }
+
+    @Test
+    fun defaultsToImperialMphAndMilesAndSupportsMetricSwitch() {
+        assertEquals("MPH", UnitsFormatter.speedUnitLabel(useMetric = false))
+        assertEquals("KM/H", UnitsFormatter.speedUnitLabel(useMetric = true))
+        assertEquals("650 ft", UnitsFormatter.formatDistance(200.0, useMetric = false))
+        assertEquals("0.31 mi", UnitsFormatter.formatDistance(500.0, useMetric = false))
+        assertEquals("500 m", UnitsFormatter.formatDistance(500.0, useMetric = true))
+        assertEquals("1.2 km", UnitsFormatter.formatDistance(1200.0, useMetric = true))
+
+        val fix = GpsFix(37.78100, -122.46350, 15.0, 90.0, 5.0, 990_000L)
+        val imperial = AlertEngine().evaluate(fix, listOf(activeCamera), emptyList(), useMetricUnits = false)
+        val metric = AlertEngine().evaluate(fix, listOf(activeCamera), emptyList(), useMetricUnits = true)
+        assertTrue(imperial[0].voicePrompt.contains("30 miles per hour"))
+        assertTrue(metric[0].voicePrompt.contains("48 kilometers per hour"))
+    }
 }
