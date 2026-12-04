@@ -15,3 +15,10 @@
 - **Decision**: Remove all subscription/Premium paywall UI and My Spots free-tier caps during the initial low-key launch. Offer all verified camera alerts, unlimited My Spots, voice selection, and opt-in sharing 100% free with zero ads to prioritize user trust, reputation, and organic growth.
 - **Reversibility**: Subscription architecture (RevenueCat + entitlement gating) remains documented for future activation once strong retention and user feedback validate monetization.
 
+## DEC-003 — Personalized Community Pool, 100m Deduplication & 1-Tap Quick-Mark (Founder Approved 2026-12-04)
+- **Decision**:
+  1. **Default share & include with per-spot control**: New My Spots default to anonymized community sharing ON (user can toggle any individual spot Private), and Community Awareness Spots are included on both Map and Audio alerts by default (user can toggle off globally OR mute/hide any individual community spot).
+  2. **100m Pool Deduplication**: Spots within 100 meters merge/confirm into a single awareness zone instead of creating duplicate pins or double alerts.
+  3. **Safety-First 1-Tap Quick-Mark**: Both the full-screen Drive UI and the draggable Floating Mini-Gauge expose a single-tap `+` button that saves the driver's live GPS location with zero typing and a brief voice confirmation (*"Spot saved"*).
+
+

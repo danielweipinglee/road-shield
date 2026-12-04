@@ -71,6 +71,7 @@ fun RoadShieldApp(
     onStartLiveSession: () -> Unit,
     onStartSyntheticReplay: () -> Unit,
     onMinimizeToFloatingGauge: () -> Unit,
+    onQuickMarkSpot: () -> Unit,
     onStopSession: () -> Unit,
     onStopAndExit: () -> Unit,
     onAddSpot: (MySpotEntity) -> Unit,
@@ -133,12 +134,14 @@ fun RoadShieldApp(
                     onStartLive = onStartLiveSession,
                     onStartSynthetic = onStartSyntheticReplay,
                     onMinimizeFloating = onMinimizeToFloatingGauge,
+                    onQuickMarkSpot = onQuickMarkSpot,
                     onStop = onStopSession,
                     onStopAndExit = onStopAndExit,
                 )
                 1 -> CameraMapScreen(
                     bundle = cameraBundle,
                     spots = spots,
+                    includeCommunitySpotsDefault = userSettings.includeCommunitySpots,
                     useMetric = userSettings.useMetricUnits,
                 )
                 2 -> MySpotsScreen(
@@ -175,6 +178,7 @@ private fun DriveScreen(
     onStartLive: () -> Unit,
     onStartSynthetic: () -> Unit,
     onMinimizeFloating: () -> Unit,
+    onQuickMarkSpot: () -> Unit,
     onStop: () -> Unit,
     onStopAndExit: () -> Unit,
 ) {
@@ -262,16 +266,28 @@ private fun DriveScreen(
         ) {
             if (state.isActive) {
                 Button(
-                    onClick = onMinimizeFloating,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    onClick = onQuickMarkSpot,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
-                    Text("Minimize to Floating Gauge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text(" Quick Mark Spot (1-Tap)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(
-                    onClick = onStop,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("End Driving Session")
+                    OutlinedButton(
+                        onClick = onMinimizeFloating,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("Floating Gauge")
+                    }
+                    OutlinedButton(
+                        onClick = onStop,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Text("End Session")
+                    }
                 }
             } else {
                 Button(
@@ -302,9 +318,11 @@ private fun DriveScreen(
 private fun CameraMapScreen(
     bundle: CameraBundleInfo,
     spots: List<MySpotEntity>,
+    includeCommunitySpotsDefault: Boolean,
     useMetric: Boolean,
 ) {
     var filter by remember { mutableStateOf("all") }
+    var showCommunity by remember(includeCommunitySpotsDefault) { mutableStateOf(includeCommunitySpotsDefault) }
     var showDecommissioned by remember { mutableStateOf(false) }
     var showMap by remember { mutableStateOf(true) }
 
@@ -315,6 +333,9 @@ private fun CameraMapScreen(
             else -> bundle.cameras
         }
         if (showDecommissioned) active + bundle.decommissionedCameras else active
+    }
+    val mapSpots = remember(spots, showCommunity) {
+        spots.filter { it.enabled && (showCommunity || !it.isCommunityContributed) }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -344,6 +365,11 @@ private fun CameraMapScreen(
             FilterChip(selected = filter == "speed", onClick = { filter = "speed" }, label = { Text("Speed") })
             FilterChip(selected = filter == "red_light", onClick = { filter = "red_light" }, label = { Text("Red Light") })
             FilterChip(
+                selected = showCommunity,
+                onClick = { showCommunity = !showCommunity },
+                label = { Text("Community (${spots.count { it.isCommunityContributed && it.enabled }})") },
+            )
+            FilterChip(
                 selected = showDecommissioned,
                 onClick = { showDecommissioned = !showDecommissioned },
                 label = { Text("Decommissioned (${bundle.decommissionedCameras.size})") },
@@ -355,7 +381,7 @@ private fun CameraMapScreen(
         if (showMap) {
             BayAreaCameraMapView(
                 cameras = filtered,
-                spots = spots,
+                spots = mapSpots,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -402,6 +428,7 @@ private fun CameraMapScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MySpotsScreen(
     spots: List<MySpotEntity>,
@@ -412,8 +439,11 @@ private fun MySpotsScreen(
     onDeleteSpot: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    val ownSpotsCount = spots.count { !it.isCommunityContributed }
-    val canAdd = FreeTierPolicy.canAddSpot(ownSpotsCount, isPremium = false)
+    var spotFilter by remember { mutableStateOf("mine") }
+    val ownSpots = remember(spots) { spots.filter { !it.isCommunityContributed } }
+    val communitySpots = remember(spots) { spots.filter { it.isCommunityContributed } }
+    val visibleSpots = if (spotFilter == "mine") ownSpots else communitySpots
+    val canAdd = FreeTierPolicy.canAddSpot(ownSpots.size, isPremium = false)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -424,9 +454,9 @@ private fun MySpotsScreen(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("My Spots", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "$ownSpotsCount saved · Private by default (opt-in sharing)",
+                    text = "${ownSpots.size} personal · ${communitySpots.size} community · auto-deduped (100m)",
                     color = RoadShieldColors.TextSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                 )
             }
             Button(
@@ -438,9 +468,23 @@ private fun MySpotsScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = spotFilter == "mine",
+                onClick = { spotFilter = "mine" },
+                label = { Text("My Spots (${ownSpots.size})") },
+            )
+            FilterChip(
+                selected = spotFilter == "community",
+                onClick = { spotFilter = "community" },
+                label = { Text("Community Pool (${communitySpots.size})") },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(spots, key = { it.id }) { spot ->
+            items(visibleSpots, key = { it.id }) { spot ->
                 val isShared = spot.sharingVisibility == "SHARED_COMMUNITY"
                 Card(
                     colors = CardDefaults.cardColors(containerColor = RoadShieldColors.Surface),
@@ -512,7 +556,7 @@ private fun MySpotsScreen(
         var comment by remember { mutableStateOf("") }
         var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLat)) }
         var lonText by remember { mutableStateOf(String.format(Locale.US, "%.5f", defaultLon)) }
-        var shareWithCommunity by remember { mutableStateOf(false) }
+        var shareWithCommunity by remember { mutableStateOf(true) }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
@@ -560,7 +604,7 @@ private fun MySpotsScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Share with other drivers", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Text(
-                                "Off (Private) by default. Shared spots are anonymized.",
+                                "On by default (anonymized). Turn off to keep this spot private.",
                                 color = RoadShieldColors.TextSecondary,
                                 fontSize = 12.sp,
                             )

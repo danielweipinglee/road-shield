@@ -1,7 +1,10 @@
 package com.roadshield.app.engine
 
+import com.roadshield.app.data.MySpotEntity
 import com.roadshield.app.data.VoiceProfile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,5 +160,27 @@ class AlertEngineTest {
             val spotPrompt = VoiceLocalizer.mySpotPrompt(profile, "School", isCommunity = false)
             assertTrue("Empty spot prompt for ${profile.id}", spotPrompt.isNotBlank())
         }
+    }
+
+    @Test
+    fun deduplicatesNearbySpotsWithin100Meters() {
+        val existing = listOf(
+            MySpotEntity(
+                id = "s1",
+                name = "Existing Spot",
+                latitude = 37.77490,
+                longitude = -122.41940,
+                category = "historical_enforcement",
+                alertRadiusMeters = 400,
+                enforcedBearingDeg = null,
+                enabled = true,
+                customVoicePrompt = null,
+                createdAtMs = 1L,
+            ),
+        )
+        // ~22m away -> duplicate detected
+        assertNotNull(MySpotDeduplicator.findDuplicate(37.77510, -122.41940, existing))
+        // ~350m away -> distinct spot allowed
+        assertNull(MySpotDeduplicator.findDuplicate(37.77800, -122.41940, existing))
     }
 }

@@ -28,6 +28,7 @@ import kotlin.math.abs
 class FloatingGaugeOverlay(
     private val context: Context,
     private val onReopenApp: () -> Unit,
+    private val onQuickMarkSpot: () -> Unit,
     private val onStopProtection: () -> Unit,
 ) {
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -86,15 +87,25 @@ class FloatingGaugeOverlay(
             infoCol.addView(speedTv)
             infoCol.addView(statusTv)
 
+            val markBtn = TextView(context).apply {
+                text = "＋"
+                setTextColor(Color.parseColor("#14B8A6"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(dp(12), dp(4), dp(8), dp(4))
+                setOnClickListener { onQuickMarkSpot() }
+            }
+
             val closeBtn = TextView(context).apply {
                 text = "✕"
                 setTextColor(Color.parseColor("#94A3B8"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setPadding(dp(12), dp(4), dp(6), dp(4))
+                setPadding(dp(8), dp(4), dp(6), dp(4))
                 setOnClickListener { onStopProtection() }
             }
 
             container.addView(infoCol)
+            container.addView(markBtn)
             container.addView(closeBtn)
 
             val params = WindowManager.LayoutParams(

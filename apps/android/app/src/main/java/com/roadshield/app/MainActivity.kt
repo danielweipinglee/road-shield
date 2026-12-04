@@ -23,6 +23,7 @@ import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
 import com.roadshield.app.data.UserSettingsStore
 import com.roadshield.app.data.VoiceProfile
+import com.roadshield.app.engine.MySpotDeduplicator
 import com.roadshield.app.engine.VoiceLocalizer
 import com.roadshield.app.service.DrivingSessionBus
 import com.roadshield.app.service.DrivingSessionForegroundService
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     onStartLiveSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_LIVE) },
                     onStartSyntheticReplay = { sendServiceAction(DrivingSessionForegroundService.ACTION_START_SYNTHETIC) },
                     onMinimizeToFloatingGauge = { minimizeToFloatingGauge() },
+                    onQuickMarkSpot = { sendServiceAction(DrivingSessionForegroundService.ACTION_QUICK_MARK_SPOT) },
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
                     onStopAndExit = {
                         stopService(Intent(this, DrivingSessionForegroundService::class.java))
@@ -81,7 +83,15 @@ class MainActivity : ComponentActivity() {
                         }
                         finishAndRemoveTask()
                     },
-                    onAddSpot = { spot -> lifecycleScope.launch { db.mySpotDao().upsert(spot) } },
+                    onAddSpot = { spot ->
+                        lifecycleScope.launch {
+                            val existing = db.mySpotDao().getAll()
+                            val dup = MySpotDeduplicator.findDuplicate(spot.latitude, spot.longitude, existing)
+                            if (dup == null) {
+                                db.mySpotDao().upsert(spot)
+                            }
+                        }
+                    },
                     onToggleSpot = { id, enabled -> lifecycleScope.launch { db.mySpotDao().setEnabled(id, enabled) } },
                     onToggleSpotSharing = { id, shared ->
                         lifecycleScope.launch {
@@ -183,7 +193,8 @@ class MainActivity : ComponentActivity() {
         }
         if (action == DrivingSessionForegroundService.ACTION_STOP ||
             action == DrivingSessionForegroundService.ACTION_SHOW_FLOATING ||
-            action == DrivingSessionForegroundService.ACTION_HIDE_FLOATING
+            action == DrivingSessionForegroundService.ACTION_HIDE_FLOATING ||
+            action == DrivingSessionForegroundService.ACTION_QUICK_MARK_SPOT
         ) {
             startService(intent)
         } else {

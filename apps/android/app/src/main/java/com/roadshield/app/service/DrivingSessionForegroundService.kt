@@ -21,6 +21,7 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.roadshield.app.audio.AudioAlertManager
 import com.roadshield.app.data.CameraBundleRepository
+import com.roadshield.app.data.MySpotEntity
 import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
 import com.roadshield.app.data.UserSettingsStore
@@ -30,6 +31,11 @@ import com.roadshield.app.engine.AlertEngine
 import com.roadshield.app.engine.AlertEvent
 import com.roadshield.app.engine.CameraRecord
 import com.roadshield.app.engine.GpsFix
+import com.roadshield.app.engine.MySpotDeduplicator
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +93,9 @@ class DrivingSessionForegroundService : Service() {
                 }
                 startActivity(launch)
             },
+            onQuickMarkSpot = {
+                scope.launch { quickMarkCurrentLocation() }
+            },
             onStopProtection = {
                 stopSession()
                 stopSelf()
@@ -117,6 +126,9 @@ class DrivingSessionForegroundService : Service() {
             }
             ACTION_HIDE_FLOATING -> {
                 floatingGauge.hide()
+            }
+            ACTION_QUICK_MARK_SPOT -> {
+                scope.launch { quickMarkCurrentLocation() }
             }
             ACTION_START_SYNTHETIC -> {
                 promoteToForeground("Synthetic Bay Area drive active")
@@ -272,6 +284,56 @@ class DrivingSessionForegroundService : Service() {
         floatingGauge.update(latest.speedMps, prefs.useMetricUnits, latest.activeAlert)
     }
 
+    private suspend fun quickMarkCurrentLocation() {
+        val st = DrivingSessionBus.state.value
+        val lat = st.lastLat ?: 37.77490
+        val lon = st.lastLon ?: -122.41940
+        val db = RoadShieldDatabase.getInstance(this)
+        val existing = db.mySpotDao().getAll()
+        val prefs = UserSettingsStore.settings.value
+        val profile = VoiceProfile.fromId(prefs.voiceProfileId)
+
+        val duplicate = MySpotDeduplicator.findDuplicate(lat, lon, existing)
+        if (duplicate != null) {
+            if (prefs.voiceAlertsEnabled) {
+                val msg = if (profile == VoiceProfile.ZH_TW || profile == VoiceProfile.ZH_CN) {
+                    "附近已有相同提醒點。"
+                } else {
+                    "Spot already marked nearby."
+                }
+                audioManager.speakAlert(msg, profile)
+            }
+            return
+        }
+
+        val timeLabel = SimpleDateFormat("h:mm a", Locale.US).format(Date())
+        db.mySpotDao().upsert(
+            MySpotEntity(
+                id = "spot-${UUID.randomUUID().toString().take(8)}",
+                name = "Awareness Spot ($timeLabel)",
+                latitude = lat,
+                longitude = lon,
+                category = "historical_enforcement",
+                comment = "Marked with 1-tap while driving",
+                sharingVisibility = "SHARED_COMMUNITY",
+                isCommunityContributed = false,
+                alertRadiusMeters = 400,
+                enforcedBearingDeg = null,
+                enabled = true,
+                customVoicePrompt = null,
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
+        if (prefs.voiceAlertsEnabled) {
+            val msg = if (profile == VoiceProfile.ZH_TW || profile == VoiceProfile.ZH_CN) {
+                "已儲存提醒點。"
+            } else {
+                "Spot saved."
+            }
+            audioManager.speakAlert(msg, profile)
+        }
+    }
+
     private fun stopSession() {
         floatingGauge.hide()
         replayJob?.cancel()
@@ -326,6 +388,7 @@ class DrivingSessionForegroundService : Service() {
         const val ACTION_START_SYNTHETIC = "com.roadshield.app.START_SYNTHETIC"
         const val ACTION_SHOW_FLOATING = "com.roadshield.app.SHOW_FLOATING"
         const val ACTION_HIDE_FLOATING = "com.roadshield.app.HIDE_FLOATING"
+        const val ACTION_QUICK_MARK_SPOT = "com.roadshield.app.QUICK_MARK_SPOT"
         const val ACTION_STOP = "com.roadshield.app.STOP"
         private const val CHANNEL_ID = "road_shield_driving_session"
         private const val NOTIFICATION_ID = 1001
