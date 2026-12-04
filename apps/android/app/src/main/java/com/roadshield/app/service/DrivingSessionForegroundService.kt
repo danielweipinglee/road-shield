@@ -24,6 +24,7 @@ import com.roadshield.app.data.CameraBundleRepository
 import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
 import com.roadshield.app.data.UserSettingsStore
+import com.roadshield.app.data.VoiceProfile
 import com.roadshield.app.data.toDomain
 import com.roadshield.app.engine.AlertEngine
 import com.roadshield.app.engine.AlertEvent
@@ -253,7 +254,7 @@ class DrivingSessionForegroundService : Service() {
         }
         val topAlert = events.firstOrNull()
         if (topAlert != null && prefs.voiceAlertsEnabled) {
-            audioManager.speakAlert(topAlert.voicePrompt)
+            audioManager.speakAlert(topAlert.voicePrompt, VoiceProfile.fromId(prefs.voiceProfileId))
         }
         DrivingSessionBus.update {
             it.copy(

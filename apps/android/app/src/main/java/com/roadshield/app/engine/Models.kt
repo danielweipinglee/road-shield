@@ -67,8 +67,10 @@ data class AlertEvent(
 )
 
 object FreeTierPolicy {
+    // DEC-002: Unlimited during free low-key launch (monetization deferred until traction).
+    const val IS_FREE_LAUNCH_MODE = true
     const val MAX_FREE_MY_SPOTS = 5
 
     fun canAddSpot(currentCount: Int, isPremium: Boolean): Boolean =
-        isPremium || currentCount < MAX_FREE_MY_SPOTS
+        IS_FREE_LAUNCH_MODE || isPremium || currentCount < MAX_FREE_MY_SPOTS
 }

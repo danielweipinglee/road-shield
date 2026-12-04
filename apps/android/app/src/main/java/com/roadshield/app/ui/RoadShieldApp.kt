@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.roadshield.app.data.CameraBundleInfo
 import com.roadshield.app.data.MySpotEntity
 import com.roadshield.app.data.UserSettings
+import com.roadshield.app.data.VoiceProfile
 import com.roadshield.app.engine.AlertSourceType
 import com.roadshield.app.engine.FreeTierPolicy
 import com.roadshield.app.engine.UnitsFormatter
@@ -78,6 +79,7 @@ fun RoadShieldApp(
     onDeleteSpot: (String) -> Unit,
     onToggleCommunitySpots: (Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit,
+    onSelectVoiceProfile: (String) -> Unit,
     onSelectWarningLeadSeconds: (Int) -> Unit,
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
@@ -153,6 +155,7 @@ fun RoadShieldApp(
                     userSettings = userSettings,
                     onToggleCommunitySpots = onToggleCommunitySpots,
                     onToggleVoiceAlerts = onToggleVoiceAlerts,
+                    onSelectVoiceProfile = onSelectVoiceProfile,
                     onSelectWarningLeadSeconds = onSelectWarningLeadSeconds,
                     onSelectSpeedThresholdOffsetMph = onSelectSpeedThresholdOffsetMph,
                     onToggleOnlyAlertWhenOverThreshold = onToggleOnlyAlertWhenOverThreshold,
@@ -194,9 +197,9 @@ private fun DriveScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (state.isActive) "Driving session active" else "Protection on standby",
+                    text = if (state.isActive) "Driving session active" else "Protection off (0% background battery)",
                     color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
@@ -421,7 +424,7 @@ private fun MySpotsScreen(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text("My Spots", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "$ownSpotsCount of ${FreeTierPolicy.MAX_FREE_MY_SPOTS} saved · Private by default",
+                    text = "$ownSpotsCount saved · Private by default (opt-in sharing)",
                     color = RoadShieldColors.TextSecondary,
                     fontSize = 13.sp,
                 )
@@ -433,15 +436,6 @@ private fun MySpotsScreen(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Text(" Add")
             }
-        }
-
-        if (!canAdd) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Free tier limit reached (5 spots). Existing spots are preserved; upgrade to Premium for unlimited My Spots.",
-                color = RoadShieldColors.AlertMySpot,
-                fontSize = 13.sp,
-            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -619,6 +613,7 @@ private fun SettingsScreen(
     userSettings: UserSettings,
     onToggleCommunitySpots: (Boolean) -> Unit,
     onToggleVoiceAlerts: (Boolean) -> Unit,
+    onSelectVoiceProfile: (String) -> Unit,
     onSelectWarningLeadSeconds: (Int) -> Unit,
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
@@ -628,23 +623,6 @@ private fun SettingsScreen(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Settings", color = RoadShieldColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = RoadShieldColors.SurfaceElevated),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Road Shield Premium", color = RoadShieldColors.AccentPrimary, fontWeight = FontWeight.Bold)
-                    Text("\$2.99/mo or \$24.99/yr · 14-day free trial", color = RoadShieldColors.TextPrimary, fontSize = 15.sp)
-                    Text(
-                        "Unlimited My Spots, custom warning profiles, encrypted cloud backup. Zero ads.",
-                        color = RoadShieldColors.TextSecondary,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
         }
         item {
             Column(
@@ -689,11 +667,33 @@ private fun SettingsScreen(
             }
         }
         item {
-            OutlinedButton(
-                onClick = onTestVoiceAlert,
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
             ) {
-                Text("Test Voice Alert (Audio Ducking)")
+                Text("Alert Voice", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    VoiceProfile.entries.forEach { profile ->
+                        FilterChip(
+                            selected = userSettings.voiceProfileId == profile.id,
+                            onClick = { onSelectVoiceProfile(profile.id) },
+                            label = { Text(profile.label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onTestVoiceAlert,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Test Selected Voice (Audio Ducking)")
+                }
             }
         }
         item {
@@ -772,7 +772,14 @@ private fun SettingsScreen(
             }
         }
         item {
-            SettingRow("Background Protection", if (sessionState.isActive) "Active (${sessionState.gpsPowerMode})" else "Standby")
+            SettingRow(
+                "Background Protection",
+                if (sessionState.isActive) {
+                    "Active (${sessionState.gpsPowerMode}) — protecting over other apps"
+                } else {
+                    "Off (0% battery — tap Start Driving on Drive tab to activate)"
+                },
+            )
         }
         item {
             SettingRow(

@@ -6,6 +6,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.roadshield.app.data.VoiceProfile
 import java.util.Locale
 import java.util.UUID
 
@@ -48,11 +49,43 @@ class AudioAlertManager(context: Context) {
         }
     }
 
-    fun speakAlert(text: String) {
+    fun speakAlert(text: String, profile: VoiceProfile = VoiceProfile.US_STANDARD) {
         if (!ready) return
+        applyVoiceProfile(profile)
         val result = audioManager.requestAudioFocus(focusRequest)
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             tts?.speak(text, TextToSpeech.QUEUE_ADD, null, UUID.randomUUID().toString())
+        }
+    }
+
+    private fun applyVoiceProfile(profile: VoiceProfile) {
+        val engine = tts ?: return
+        when (profile) {
+            VoiceProfile.US_STANDARD -> {
+                engine.language = Locale.US
+                engine.setSpeechRate(1.0f)
+                engine.setPitch(1.0f)
+            }
+            VoiceProfile.US_CRISP -> {
+                engine.language = Locale.US
+                engine.setSpeechRate(1.12f)
+                engine.setPitch(1.08f)
+            }
+            VoiceProfile.US_CALM -> {
+                engine.language = Locale.US
+                engine.setSpeechRate(0.94f)
+                engine.setPitch(0.84f)
+            }
+            VoiceProfile.UK_ENGLISH -> {
+                engine.language = Locale.UK
+                engine.setSpeechRate(1.0f)
+                engine.setPitch(1.0f)
+            }
+            VoiceProfile.ZH_TW -> {
+                engine.language = Locale.TAIWAN
+                engine.setSpeechRate(1.02f)
+                engine.setPitch(1.0f)
+            }
         }
     }
 
