@@ -1,0 +1,225 @@
+package com.roadshield.app.service
+
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.roadshield.app.audio.AudioAlertManager
+import com.roadshield.app.data.RoadShieldDatabase
+import com.roadshield.app.data.SyntheticVerticalSliceFixtures
+import com.roadshield.app.data.toDomain
+import com.roadshield.app.engine.AlertEngine
+import com.roadshield.app.engine.AlertEvent
+import com.roadshield.app.engine.GpsFix
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class DrivingSessionState(
+    val isActive: Boolean = false,
+    val isSyntheticReplay: Boolean = false,
+    val gpsStatus: String = "Standby",
+    val speedMph: Int = 0,
+    val activeAlert: AlertEvent? = null,
+    val dbStatus: String = "Synthetic test bundle loaded",
+)
+
+object DrivingSessionBus {
+    private val _state = MutableStateFlow(DrivingSessionState())
+    val state: StateFlow<DrivingSessionState> = _state.asStateFlow()
+
+    fun update(transform: (DrivingSessionState) -> DrivingSessionState) {
+        _state.value = transform(_state.value)
+    }
+}
+
+class DrivingSessionForegroundService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val alertEngine = AlertEngine()
+    private lateinit var audioManager: AudioAlertManager
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
+    private var locationCallback: LocationCallback? = null
+    private var replayJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audioManager = AudioAlertManager(this)
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
+        ensureChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSession()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START_SYNTHETIC -> {
+                promoteToForeground("Synthetic Bay Area drive active")
+                startSyntheticReplay()
+            }
+            else -> {
+                promoteToForeground("Driving protection active")
+                startLiveLocationUpdates()
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun promoteToForeground(contentText: String) {
+        val notification = buildNotification(contentText)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startLiveLocationUpdates() {
+        replayJob?.cancel()
+        alertEngine.reset()
+        DrivingSessionBus.update {
+            it.copy(isActive = true, isSyntheticReplay = false, gpsStatus = "Acquiring GPS")
+        }
+
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setMinUpdateIntervalMillis(500L)
+            .build()
+
+        locationCallback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                val fix = GpsFix(
+                    lat = loc.latitude,
+                    lon = loc.longitude,
+                    speedMps = loc.speed.toDouble(),
+                    bearingDeg = loc.bearing.toDouble(),
+                    accuracyM = loc.accuracy.toDouble(),
+                    timestampMs = loc.time,
+                )
+                scope.launch { processFix(fix, "GPS Locked (±${loc.accuracy.toInt()}m)") }
+            }
+        }
+        fusedLocationClient.requestLocationUpdates(request, locationCallback!!, Looper.getMainLooper())
+    }
+
+    private fun startSyntheticReplay() {
+        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
+        replayJob?.cancel()
+        alertEngine.reset()
+        DrivingSessionBus.update {
+            it.copy(isActive = true, isSyntheticReplay = true, gpsStatus = "Synthetic Replay")
+        }
+
+        replayJob = scope.launch {
+            val startLon = -122.4660
+            val steps = 30
+            for (i in 0..steps) {
+                val lon = startLon + (i * 0.0010)
+                val fix = GpsFix(
+                    lat = 37.78100,
+                    lon = lon,
+                    speedMps = 15.0,
+                    bearingDeg = 90.0,
+                    accuracyM = 5.0,
+                    timestampMs = System.currentTimeMillis(),
+                )
+                processFix(fix, "Synthetic Replay (Step $i/$steps)")
+                delay(1500L)
+            }
+            DrivingSessionBus.update { it.copy(gpsStatus = "Synthetic Replay Complete") }
+        }
+    }
+
+    private suspend fun processFix(fix: GpsFix, statusLabel: String) {
+        val db = RoadShieldDatabase.getInstance(this)
+        val spots = db.mySpotDao().getAll().map { it.toDomain() }
+        val events = alertEngine.evaluate(
+            fix = fix,
+            cameras = SyntheticVerticalSliceFixtures.cameras,
+            mySpots = spots,
+        )
+        val topAlert = events.firstOrNull()
+        if (topAlert != null) {
+            audioManager.speakAlert(topAlert.voicePrompt)
+        }
+        DrivingSessionBus.update {
+            it.copy(
+                gpsStatus = statusLabel,
+                speedMph = fix.speedMph,
+                activeAlert = topAlert ?: it.activeAlert,
+            )
+        }
+    }
+
+    private fun stopSession() {
+        replayJob?.cancel()
+        locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
+        DrivingSessionBus.update {
+            DrivingSessionState(isActive = false, gpsStatus = "Standby")
+        }
+    }
+
+    override fun onDestroy() {
+        stopSession()
+        audioManager.shutdown()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun ensureChannel() {
+        val manager = getSystemService(NotificationManager::class.java)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Driving Protection",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Shows when Road Shield background camera and My Spots alerts are active."
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(text: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setContentTitle("Road Shield")
+            .setContentText(text)
+            .setOngoing(true)
+            .build()
+
+    companion object {
+        const val ACTION_START_LIVE = "com.roadshield.app.START_LIVE"
+        const val ACTION_START_SYNTHETIC = "com.roadshield.app.START_SYNTHETIC"
+        const val ACTION_STOP = "com.roadshield.app.STOP"
+        private const val CHANNEL_ID = "road_shield_driving_session"
+        private const val NOTIFICATION_ID = 1001
+    }
+}

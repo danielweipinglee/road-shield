@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://roadshield.app/schemas/camera_record.schema.json",
+  "title": "Road Shield Camera Record",
+  "type": "object",
+  "required": [
+    "id",
+    "latitude",
+    "longitude",
+    "category",
+    "operational_status",
+    "country_code",
+    "state_code",
+    "municipality",
+    "source_id",
+    "source_url",
+    "license_id",
+    "last_source_check_at",
+    "confidence",
+    "record_version",
+    "is_synthetic"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 4 },
+    "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+    "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+    "geo_accuracy_meters": { "type": ["number", "null"], "minimum": 0 },
+    "category": {
+      "type": "string",
+      "enum": [
+        "fixed_speed",
+        "red_light",
+        "combined_red_light_speed",
+        "school_zone_speed",
+        "work_zone_speed",
+        "stop_sign",
+        "average_speed_zone",
+        "bus_lane"
+      ]
+    },
+    "operational_status": {
+      "type": "string",
+      "enum": [
+        "discovered",
+        "pending_verification",
+        "announced_planned",
+        "verified_active",
+        "temporarily_inactive",
+        "relocated",
+        "decommissioned",
+        "removed",
+        "disputed",
+        "stale_uncertain"
+      ]
+    },
+    "country_code": { "type": "string", "minLength": 2, "maxLength": 2 },
+    "state_code": { "type": "string", "minLength": 2, "maxLength": 10 },
+    "county": { "type": ["string", "null"] },
+    "municipality": { "type": "string" },
+    "road_name": { "type": ["string", "null"] },
+    "intersection": { "type": ["string", "null"] },
+    "enforced_bearing_deg": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 360,
+      "description": "Direction of travel enforced by the camera (0=N, 90=E, 180=S, 270=W). Null if omnidirectional or unverified."
+    },
+    "bidirectional": { "type": "boolean", "default": false },
+    "posted_speed_limit_mph": { "type": ["integer", "null"], "minimum": 5, "maximum": 85 },
+    "activation_date": { "type": ["string", "null"], "format": "date" },
+    "deactivation_date": { "type": ["string", "null"], "format": "date" },
+    "operating_schedule": { "type": ["string", "null"] },
+    "source_id": { "type": "string" },
+    "source_url": { "type": "string", "format": "uri" },
+    "license_id": { "type": "string" },
+    "last_source_update_at": { "type": ["string", "null"], "format": "date-time" },
+    "last_source_check_at": { "type": "string", "format": "date-time" },
+    "last_verified_at": { "type": ["string", "null"], "format": "date-time" },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "record_version": { "type": "integer", "minimum": 1 },
+    "review_status": {
+      "type": "string",
+      "enum": ["auto_verified", "admin_approved", "pending_review", "rejected"],
+      "default": "pending_review"
+    },
+    "is_synthetic": {
+      "type": "boolean",
+      "description": "Must be false for all production camera bundles. Synthetic records are blocked by release gates."
+    }
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "description": "Synthetic Bay Area geospatial test fixtures for deterministic Alert Engine verification. All coordinates are synthetic test data.",
+  "cameras": [
+    {
+      "id": "syn-sf-speed-001",
+      "latitude": 37.78100,
+      "longitude": -122.46000,
+      "category": "fixed_speed",
+      "operational_status": "verified_active",
+      "country_code": "US",
+      "state_code": "CA",
+      "municipality": "San Francisco",
+      "road_name": "Synthetic Geary Corridor",
+      "enforced_bearing_deg": 90.0,
+      "bidirectional": false,
+      "posted_speed_limit_mph": 30,
+      "source_id": "synthetic-fixture",
+      "source_url": "https://example.invalid/synthetic",
+      "license_id": "synthetic-test-only",
+      "last_source_check_at": "2026-12-03T00:00:00Z",
+      "confidence": "high",
+      "record_version": 1,
+      "is_synthetic": true
+    },
+    {
+      "id": "syn-sf-planned-002",
+      "latitude": 37.78100,
+      "longitude": -122.45000,
+      "category": "fixed_speed",
+      "operational_status": "announced_planned",
+      "country_code": "US",
+      "state_code": "CA",
+      "municipality": "San Francisco",
+      "road_name": "Synthetic Planned Corridor",
+      "enforced_bearing_deg": 90.0,
+      "bidirectional": false,
+      "posted_speed_limit_mph": 25,
+      "source_id": "synthetic-fixture",
+      "source_url": "https://example.invalid/synthetic",
+      "license_id": "synthetic-test-only",
+      "last_source_check_at": "2026-12-03T00:00:00Z",
+      "confidence": "medium",
+      "record_version": 1,
+      "is_synthetic": true
+    },
+    {
+      "id": "syn-sm-removed-003",
+      "latitude": 37.56300,
+      "longitude": -122.32500,
+      "category": "red_light",
+      "operational_status": "removed",
+      "country_code": "US",
+      "state_code": "CA",
+      "municipality": "San Mateo",
+      "road_name": "Synthetic Decommissioned Intersection",
+      "enforced_bearing_deg": 0.0,
+      "bidirectional": true,
+      "posted_speed_limit_mph": 35,
+      "source_id": "synthetic-fixture",
+      "source_url": "https://example.invalid/synthetic",
+      "license_id": "synthetic-test-only",
+      "last_source_check_at": "2026-12-03T00:00:00Z",
+      "confidence": "high",
+      "record_version": 2,
+      "is_synthetic": true
+    }
+  ],
+  "my_spots": [
+    {
+      "id": "syn-spot-001",
+      "name": "Morning School Crossing",
+      "latitude": 37.78100,
+      "longitude": -122.44000,
+      "category": "school_crossing",
+      "alert_radius_meters": 400,
+      "enforced_bearing_deg": null,
+      "enabled": true,
+      "created_at": "2026-12-01T08:00:00Z",
+      "updated_at": "2026-12-01T08:00:00Z"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "approaching_active_speed_camera_eastbound_with_cooldown",
+      "description": "Vehicle approaches syn-sf-speed-001 eastbound at 15 m/s (~33 mph). Should alert once and suppress second fix 5s later.",
+      "fixes": [
+        { "lat": 37.78100, "lon": -122.46350, "speed_mps": 15.0, "bearing_deg": 90.0, "accuracy_m": 6.0, "timestamp_ms": 100000 },
+        { "lat": 37.78100, "lon": -122.46250, "speed_mps": 15.0, "bearing_deg": 90.0, "accuracy_m": 6.0, "timestamp_ms": 105000 }
+      ],
+      "expected_alert_ids": ["syn-sf-speed-001"]
+    },
+    {
+      "name": "opposite_direction_no_false_alert",
+      "description": "Vehicle drives westbound toward eastbound-only camera syn-sf-speed-001. Must NOT alert.",
+      "fixes": [
+        { "lat": 37.78100, "lon": -122.45650, "speed_mps": 15.0, "bearing_deg": 270.0, "accuracy_m": 6.0, "timestamp_ms": 200000 }
+      ],
+      "expected_alert_ids": []
+    },
+    {
+      "name": "parallel_frontage_road_no_false_alert",
+      "description": "Vehicle drives eastbound on a parallel road ~75m north of syn-sf-speed-001. Cross-track filter must reject.",
+      "fixes": [
+        { "lat": 37.78168, "lon": -122.46300, "speed_mps": 15.0, "bearing_deg": 90.0, "accuracy_m": 5.0, "timestamp_ms": 300000 }
+      ],
+      "expected_alert_ids": []
+    },
+    {
+      "name": "planned_and_removed_cameras_never_alert",
+      "description": "Approaching announced_planned and removed cameras must yield zero alerts.",
+      "fixes": [
+        { "lat": 37.78100, "lon": -122.45300, "speed_mps": 14.0, "bearing_deg": 90.0, "accuracy_m": 6.0, "timestamp_ms": 400000 },
+        { "lat": 37.56050, "lon": -122.32500, "speed_mps": 14.0, "bearing_deg": 0.0, "accuracy_m": 6.0, "timestamp_ms": 405000 }
+      ],
+      "expected_alert_ids": []
+    },
+    {
+      "name": "approaching_enabled_my_spot",
+      "description": "Vehicle approaches personal My Spot syn-spot-001 from eastbound direction. Must alert once.",
+      "fixes": [
+        { "lat": 37.78100, "lon": -122.44350, "speed_mps": 13.0, "bearing_deg": 90.0, "accuracy_m": 8.0, "timestamp_ms": 500000 }
+      ],
+      "expected_alert_ids": ["syn-spot-001"]
+    },
+    {
+      "name": "stationary_and_poor_gps_suppressed",
+      "description": "Stationary vehicle (0.5 m/s) or poor GPS accuracy (55m) near camera must not trigger alerts.",
+      "fixes": [
+        { "lat": 37.78100, "lon": -122.46200, "speed_mps": 0.5, "bearing_deg": 90.0, "accuracy_m": 5.0, "timestamp_ms": 600000 },
+        { "lat": 37.78100, "lon": -122.46200, "speed_mps": 15.0, "bearing_deg": 90.0, "accuracy_m": 55.0, "timestamp_ms": 605000 }
+      ],
+      "expected_alert_ids": []
+    }
+  ]
+}

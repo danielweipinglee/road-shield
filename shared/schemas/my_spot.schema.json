@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://roadshield.app/schemas/my_spot.schema.json",
+  "title": "Road Shield My Spot (Private Awareness Location)",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "latitude",
+    "longitude",
+    "category",
+    "alert_radius_meters",
+    "enabled",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 4 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+    "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+    "category": {
+      "type": "string",
+      "enum": [
+        "general_awareness",
+        "historical_enforcement",
+        "difficult_intersection",
+        "school_crossing",
+        "road_hazard"
+      ]
+    },
+    "notes": { "type": ["string", "null"], "maxLength": 240 },
+    "alert_radius_meters": { "type": "integer", "minimum": 100, "maximum": 1500, "default": 400 },
+    "enforced_bearing_deg": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 360,
+      "description": "Optional directional filter. Null triggers from any approach direction."
+    },
+    "custom_voice_prompt": { "type": ["string", "null"], "maxLength": 120 },
+    "enabled": { "type": "boolean", "default": true },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  }
+}

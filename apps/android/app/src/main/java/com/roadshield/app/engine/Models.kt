@@ -1,0 +1,61 @@
+package com.roadshield.app.engine
+
+data class GpsFix(
+    val lat: Double,
+    val lon: Double,
+    val speedMps: Double,
+    val bearingDeg: Double,
+    val accuracyM: Double,
+    val timestampMs: Long,
+) {
+    val speedMph: Int get() = (speedMps * 2.23694).toInt()
+}
+
+enum class AlertSourceType {
+    VERIFIED_CAMERA,
+    MY_SPOT,
+}
+
+data class CameraRecord(
+    val id: String,
+    val latitude: Double,
+    val longitude: Double,
+    val category: String,
+    val operationalStatus: String,
+    val municipality: String,
+    val roadName: String?,
+    val enforcedBearingDeg: Double?,
+    val bidirectional: Boolean = false,
+    val postedSpeedLimitMph: Int? = null,
+    val sourceId: String,
+    val lastSourceCheckAt: String,
+    val isSynthetic: Boolean = false,
+)
+
+data class MySpot(
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val category: String,
+    val alertRadiusMeters: Int = 400,
+    val enforcedBearingDeg: Double? = null,
+    val enabled: Boolean = true,
+    val customVoicePrompt: String? = null,
+)
+
+data class AlertEvent(
+    val targetId: String,
+    val sourceType: AlertSourceType,
+    val title: String,
+    val subtitle: String,
+    val voicePrompt: String,
+    val distanceMeters: Double,
+)
+
+object FreeTierPolicy {
+    const val MAX_FREE_MY_SPOTS = 5
+
+    fun canAddSpot(currentCount: Int, isPremium: Boolean): Boolean =
+        isPremium || currentCount < MAX_FREE_MY_SPOTS
+}

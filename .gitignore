@@ -1,0 +1,30 @@
+# Secrets & environment
+.env
+.env.local
+.env.*.local
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/local.properties
+apps/android/.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated local release artifacts
+data-platform/distribution/out/
