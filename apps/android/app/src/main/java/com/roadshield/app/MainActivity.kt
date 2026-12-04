@@ -23,6 +23,7 @@ import com.roadshield.app.data.RoadShieldDatabase
 import com.roadshield.app.data.SyntheticVerticalSliceFixtures
 import com.roadshield.app.data.UserSettingsStore
 import com.roadshield.app.data.VoiceProfile
+import com.roadshield.app.engine.VoiceLocalizer
 import com.roadshield.app.service.DrivingSessionBus
 import com.roadshield.app.service.DrivingSessionForegroundService
 import com.roadshield.app.ui.RoadShieldApp
@@ -115,16 +116,7 @@ class MainActivity : ComponentActivity() {
                     onTestVoiceAlert = {
                         val prefs = UserSettingsStore.settings.value
                         val profile = VoiceProfile.fromId(prefs.voiceProfileId)
-                        val msg = when {
-                            profile == VoiceProfile.ZH_TW && prefs.useMetricUnits ->
-                                "道路守護語音測試。前方有測速照相，限速四十八公里。"
-                            profile == VoiceProfile.ZH_TW ->
-                                "道路守護語音測試。前方有測速照相，限速三十英里。"
-                            prefs.useMetricUnits ->
-                                "Road Shield audio test. Verified speed camera ahead, 48 kilometers per hour."
-                            else ->
-                                "Road Shield audio test. Verified speed camera ahead, 30 miles per hour."
-                        }
+                        val msg = VoiceLocalizer.testPrompt(profile, prefs.useMetricUnits)
                         testAudioManager.speakAlert(msg, profile)
                     },
                 )

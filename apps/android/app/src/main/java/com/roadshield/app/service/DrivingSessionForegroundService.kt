@@ -236,6 +236,7 @@ class DrivingSessionForegroundService : Service() {
         val db = RoadShieldDatabase.getInstance(this)
         val spots = db.mySpotDao().getAll().map { it.toDomain() }
         val prefs = UserSettingsStore.settings.value
+        val profile = VoiceProfile.fromId(prefs.voiceProfileId)
         val events = alertEngine.evaluate(
             fix = fix,
             cameras = cameras,
@@ -245,6 +246,7 @@ class DrivingSessionForegroundService : Service() {
             speedThresholdOffsetMph = prefs.speedThresholdOffsetMph,
             onlyAlertWhenOverSpeedThreshold = prefs.onlyAlertWhenOverSpeedThreshold,
             useMetricUnits = prefs.useMetricUnits,
+            voiceProfile = profile,
         )
         if (adaptPower) {
             val needHigh = alertEngine.needsHighPrecisionGps(fix.lat, fix.lon, cameras, spots)

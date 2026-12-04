@@ -60,12 +60,10 @@ class AudioAlertManager(context: Context) {
 
     private fun applyVoiceProfile(profile: VoiceProfile) {
         val engine = tts ?: return
+        engine.setSpeechRate(1.0f)
+        engine.setPitch(1.0f)
         when (profile) {
-            VoiceProfile.US_STANDARD -> {
-                engine.language = Locale.US
-                engine.setSpeechRate(1.0f)
-                engine.setPitch(1.0f)
-            }
+            VoiceProfile.US_STANDARD -> engine.language = Locale.US
             VoiceProfile.US_CRISP -> {
                 engine.language = Locale.US
                 engine.setSpeechRate(1.12f)
@@ -76,16 +74,17 @@ class AudioAlertManager(context: Context) {
                 engine.setSpeechRate(0.94f)
                 engine.setPitch(0.84f)
             }
-            VoiceProfile.UK_ENGLISH -> {
-                engine.language = Locale.UK
-                engine.setSpeechRate(1.0f)
-                engine.setPitch(1.0f)
-            }
-            VoiceProfile.ZH_TW -> {
-                engine.language = Locale.TAIWAN
-                engine.setSpeechRate(1.02f)
-                engine.setPitch(1.0f)
-            }
+            VoiceProfile.UK_ENGLISH -> engine.language = Locale.UK
+            VoiceProfile.ES -> engine.language = Locale.forLanguageTag("es-US")
+            VoiceProfile.ZH_TW -> engine.language = Locale.TAIWAN
+            VoiceProfile.ZH_CN -> engine.language = Locale.SIMPLIFIED_CHINESE
+            VoiceProfile.HI -> engine.language = Locale.forLanguageTag("hi-IN")
+            VoiceProfile.AR -> engine.language = Locale.forLanguageTag("ar")
+            VoiceProfile.FR -> engine.language = Locale.FRANCE
+            VoiceProfile.PT -> engine.language = Locale.forLanguageTag("pt-BR")
+            VoiceProfile.JA -> engine.language = Locale.JAPAN
+            VoiceProfile.KO -> engine.language = Locale.KOREA
+            VoiceProfile.VI -> engine.language = Locale.forLanguageTag("vi-VN")
         }
     }
 

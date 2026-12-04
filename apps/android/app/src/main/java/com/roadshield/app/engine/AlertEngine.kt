@@ -1,5 +1,6 @@
 package com.roadshield.app.engine
 
+import com.roadshield.app.data.VoiceProfile
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -33,6 +34,7 @@ class AlertEngine(
         speedThresholdOffsetMph: Int = 8,
         onlyAlertWhenOverSpeedThreshold: Boolean = false,
         useMetricUnits: Boolean = false,
+        voiceProfile: VoiceProfile = VoiceProfile.US_STANDARD,
     ): List<AlertEvent> {
         if (fix.accuracyM > MAX_GPS_ACCURACY_M || fix.speedMps < MIN_MOVING_SPEED_MPS) {
             return emptyList()
@@ -95,7 +97,7 @@ class AlertEngine(
                 sourceType = AlertSourceType.VERIFIED_CAMERA,
                 title = cameraTitle(cam),
                 subtitle = cam.roadName ?: cam.municipality,
-                voicePrompt = cameraVoicePrompt(cam, isEscalated, useMetricUnits),
+                voicePrompt = cameraVoicePrompt(cam, isEscalated, useMetricUnits, voiceProfile),
                 distanceMeters = dist,
                 isSpeedEscalated = isEscalated,
             )
@@ -134,12 +136,12 @@ class AlertEngine(
                     sourceType = AlertSourceType.COMMUNITY_SPOT,
                     title = "Community Spot: ${spot.name}",
                     subtitle = spot.comment?.takeIf { it.isNotBlank() } ?: "Community awareness reminder",
-                    voicePrompt = "Community awareness spot ahead: ${spot.name}. Drive safely.",
+                    voicePrompt = VoiceLocalizer.mySpotPrompt(voiceProfile, spot.name, isCommunity = true),
                     distanceMeters = dist,
                 )
             } else {
                 val prompt = spot.customVoicePrompt
-                    ?: "Approaching your saved awareness location: ${spot.name}. Drive safely."
+                    ?: VoiceLocalizer.mySpotPrompt(voiceProfile, spot.name, isCommunity = false)
                 alerts += AlertEvent(
                     targetId = spot.id,
                     sourceType = AlertSourceType.MY_SPOT,
@@ -258,31 +260,19 @@ class AlertEngine(
                 else -> "Verified Enforcement Camera"
             }
 
-        private fun cameraVoicePrompt(cam: CameraRecord, isEscalated: Boolean, useMetric: Boolean): String =
+        private fun cameraVoicePrompt(
+            cam: CameraRecord,
+            isEscalated: Boolean,
+            useMetric: Boolean,
+            profile: VoiceProfile,
+        ): String =
             when (cam.category) {
-                "fixed_speed", "school_zone_speed", "work_zone_speed" -> {
-                    if (cam.postedSpeedLimitMph != null) {
-                        val limitVal = UnitsFormatter.speedLimitValue(cam.postedSpeedLimitMph, useMetric)
-                        val unitWords = if (useMetric) "kilometers per hour" else "miles per hour"
-                        if (isEscalated) {
-                            "Caution, verified speed camera ahead, $limitVal $unitWords. Slow down."
-                        } else {
-                            "Verified speed camera ahead, $limitVal $unitWords."
-                        }
-                    } else {
-                        "Verified speed camera ahead."
-                    }
-                }
-                "red_light" -> {
-                    if (cam.enforcesRightTurnOnRed) {
-                        "Verified red light camera ahead. Full stop required on right turn."
-                    } else {
-                        "Verified red light camera ahead."
-                    }
-                }
-                "combined_red_light_speed" -> "Verified red light and speed camera ahead."
+                "fixed_speed", "school_zone_speed", "work_zone_speed" ->
+                    VoiceLocalizer.speedCameraPrompt(profile, cam.postedSpeedLimitMph, useMetric, isEscalated)
+                "red_light" -> VoiceLocalizer.redLightPrompt(profile, cam.enforcesRightTurnOnRed)
+                "combined_red_light_speed" -> VoiceLocalizer.speedCameraPrompt(profile, cam.postedSpeedLimitMph, useMetric, isEscalated)
                 "express_lane_hov" -> "Express lane enforcement zone ahead."
-                else -> "Verified traffic enforcement camera ahead."
+                else -> VoiceLocalizer.speedCameraPrompt(profile, null, useMetric, isEscalated)
             }
     }
 }

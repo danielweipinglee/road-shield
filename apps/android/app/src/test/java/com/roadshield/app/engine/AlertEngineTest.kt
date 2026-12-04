@@ -1,5 +1,6 @@
 package com.roadshield.app.engine
 
+import com.roadshield.app.data.VoiceProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -144,5 +145,17 @@ class AlertEngineTest {
         val metric = AlertEngine().evaluate(fix, listOf(activeCamera), emptyList(), useMetricUnits = true)
         assertTrue(imperial[0].voicePrompt.contains("30 miles per hour"))
         assertTrue(metric[0].voicePrompt.contains("48 kilometers per hour"))
+    }
+
+    @Test
+    fun generatesNativeVoicePromptsForAllInternationalLanguages() {
+        val profiles = VoiceProfile.entries
+        assertTrue(profiles.size >= 10)
+        profiles.forEach { profile ->
+            val prompt = VoiceLocalizer.testPrompt(profile, useMetric = false)
+            assertTrue("Empty prompt for ${profile.id}", prompt.isNotBlank())
+            val spotPrompt = VoiceLocalizer.mySpotPrompt(profile, "School", isCommunity = false)
+            assertTrue("Empty spot prompt for ${profile.id}", spotPrompt.isNotBlank())
+        }
     }
 }

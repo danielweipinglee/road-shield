@@ -6,11 +6,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class VoiceProfile(val id: String, val label: String) {
-    US_STANDARD("us_standard", "US Standard"),
+    US_STANDARD("us_standard", "English (US)"),
     US_CRISP("us_crisp", "US Crisp"),
-    US_CALM("us_calm", "Calm Deep"),
-    UK_ENGLISH("uk_english", "British"),
-    ZH_TW("zh_tw", "中文 (國語)");
+    US_CALM("us_calm", "US Calm"),
+    UK_ENGLISH("uk_english", "English (UK)"),
+    ES("es", "Español"),
+    ZH_TW("zh_tw", "中文 (繁體)"),
+    ZH_CN("zh_cn", "中文 (简体)"),
+    HI("hi", "हिन्दी"),
+    AR("ar", "العربية"),
+    FR("fr", "Français"),
+    PT("pt", "Português"),
+    JA("ja", "日本語"),
+    KO("ko", "한국어"),
+    VI("vi", "Tiếng Việt");
 
     companion object {
         fun fromId(id: String?): VoiceProfile = entries.firstOrNull { it.id == id } ?: US_STANDARD
