@@ -73,7 +73,10 @@ class MainActivity : ComponentActivity() {
                     onMinimizeToFloatingGauge = { minimizeToFloatingGauge() },
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
                     onStopAndExit = {
-                        sendServiceAction(DrivingSessionForegroundService.ACTION_STOP)
+                        stopService(Intent(this, DrivingSessionForegroundService::class.java))
+                        DrivingSessionBus.update {
+                            it.copy(isActive = false, isSyntheticReplay = false, gpsStatus = "Standby", activeAlert = null)
+                        }
                         finishAndRemoveTask()
                     },
                     onAddSpot = { spot -> lifecycleScope.launch { db.mySpotDao().upsert(spot) } },
@@ -134,6 +137,9 @@ class MainActivity : ComponentActivity() {
             )
             startActivity(intent)
             return
+        }
+        if (!DrivingSessionBus.state.value.isActive) {
+            sendServiceAction(DrivingSessionForegroundService.ACTION_START_LIVE)
         }
         sendServiceAction(DrivingSessionForegroundService.ACTION_SHOW_FLOATING)
         moveTaskToBack(true)

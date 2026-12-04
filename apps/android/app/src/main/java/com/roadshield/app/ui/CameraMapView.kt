@@ -70,12 +70,17 @@ fun BayAreaCameraMapView(
                     map.clear()
                     cameras.forEach { cam ->
                         val limitLabel = cam.postedSpeedLimitMph?.let { " · $it MPH" } ?: ""
+                        val statusSnippet = if (cam.operationalStatus == "decommissioned") {
+                            "Decommissioned · Verified Inactive (no audio alert)"
+                        } else {
+                            "Verified ${cam.category.replace('_', ' ')}$limitLabel (${cam.sourceId})"
+                        }
                         @Suppress("DEPRECATION")
                         map.addMarker(
                             MarkerOptions()
                                 .position(LatLng(cam.latitude, cam.longitude))
                                 .title(cam.roadName ?: cam.municipality)
-                                .snippet("Verified ${cam.category.replace('_', ' ')}$limitLabel (${cam.sourceId})"),
+                                .snippet(statusSnippet),
                         )
                     }
                     spots.forEach { spot ->

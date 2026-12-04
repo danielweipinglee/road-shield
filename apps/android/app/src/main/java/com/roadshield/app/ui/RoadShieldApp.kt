@@ -179,26 +179,35 @@ private fun DriveScreen(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
-            Text(
-                text = "ROAD SHIELD",
-                color = RoadShieldColors.AccentPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (state.isActive) "Driving session active" else "Protection on standby",
-                color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = "${state.gpsStatus} · ${state.gpsPowerMode} · $cameraCount verified cameras",
-                color = RoadShieldColors.TextSecondary,
-                fontSize = 13.sp,
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = "ROAD SHIELD",
+                    color = RoadShieldColors.AccentPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (state.isActive) "Driving session active" else "Protection on standby",
+                    color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "${state.gpsStatus} · ${state.gpsPowerMode} · $cameraCount verified cameras",
+                    color = RoadShieldColors.TextSecondary,
+                    fontSize = 13.sp,
+                )
+            }
+            OutlinedButton(onClick = onStopAndExit) {
+                Text("Exit", color = RoadShieldColors.TextPrimary, fontSize = 13.sp)
+            }
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -244,7 +253,10 @@ private fun DriveScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier.padding(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (state.isActive) {
                 Button(
                     onClick = onMinimizeFloating,
@@ -252,42 +264,30 @@ private fun DriveScreen(
                 ) {
                     Text("Minimize to Floating Gauge", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                OutlinedButton(
+                    onClick = onStop,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = onStop,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) {
-                        Text("End Session")
-                    }
-                    Button(
-                        onClick = onStopAndExit,
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RoadShieldColors.SurfaceElevated),
-                    ) {
-                        Text("Stop & Exit", color = RoadShieldColors.TextPrimary)
-                    }
+                    Text("End Driving Session")
                 }
             } else {
                 Button(
                     onClick = onStartLive,
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                 ) {
                     Text("Start Driving Session", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
-                    onClick = onStartSynthetic,
+                    onClick = onMinimizeFloating,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Run Synthetic Bay Area Drive (Offline Test)")
+                    Text("Start & Minimize (Floating Gauge)")
                 }
                 TextButton(
-                    onClick = onStopAndExit,
+                    onClick = onStartSynthetic,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Close Road Shield Completely", color = RoadShieldColors.TextSecondary, fontSize = 13.sp)
+                    Text("Run Synthetic Bay Area Drive (Offline Test)", color = RoadShieldColors.TextSecondary, fontSize = 13.sp)
                 }
             }
         }
@@ -302,14 +302,16 @@ private fun CameraMapScreen(
     useMetric: Boolean,
 ) {
     var filter by remember { mutableStateOf("all") }
+    var showDecommissioned by remember { mutableStateOf(false) }
     var showMap by remember { mutableStateOf(true) }
 
-    val filtered = remember(bundle.cameras, filter) {
-        when (filter) {
+    val filtered = remember(bundle.cameras, bundle.decommissionedCameras, filter, showDecommissioned) {
+        val active = when (filter) {
             "speed" -> bundle.cameras.filter { it.category == "fixed_speed" }
             "red_light" -> bundle.cameras.filter { it.category == "red_light" }
             else -> bundle.cameras
         }
+        if (showDecommissioned) active + bundle.decommissionedCameras else active
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -338,6 +340,11 @@ private fun CameraMapScreen(
             FilterChip(selected = filter == "all", onClick = { filter = "all" }, label = { Text("All (${bundle.cameras.size})") })
             FilterChip(selected = filter == "speed", onClick = { filter = "speed" }, label = { Text("Speed") })
             FilterChip(selected = filter == "red_light", onClick = { filter = "red_light" }, label = { Text("Red Light") })
+            FilterChip(
+                selected = showDecommissioned,
+                onClick = { showDecommissioned = !showDecommissioned },
+                label = { Text("Decommissioned (${bundle.decommissionedCameras.size})") },
+            )
         }
 
         Spacer(Modifier.height(10.dp))
