@@ -9,7 +9,7 @@
 - [x] **RS-002**: Research SF Bay Area authoritative camera data sources, licensing (ODbL isolation), and US competitors.
 - [x] **RS-003**: Define canonical JSON schemas (`camera`, `my_spot`, `release_manifest`) and shared geospatial test fixtures.
 - [x] **RS-004**: Implement deterministic geospatial Alert Engine + GPS route replay test harness (Python reference + Kotlin parity).
-- [ ] **RS-005**: Configure local Android SDK / JDK 17+ environment and run `./gradlew testDebugUnitTest assembleDebug` *(Blocked locally: JDK & Android SDK not yet installed on host)*.
+- [x] **RS-005**: Configure local Android SDK / JDK environment and run `testDebugUnitTest assembleDebug` *(Verified locally: 4/4 JUnit tests pass + 16 MB `app-debug.apk` built on AGP 9.5.3 + Gradle 9.9.3 + Android Studio JBR 25 + SDK 37)*.
 - [ ] **RS-006**: Perform USPTO TESS trademark clearance search for "Road Shield" *(Requires founder decision before domain/store registration)*.
 
 ### Phase 2: Android Functional Vertical Slice (Active)
