@@ -1,8 +1,10 @@
 package com.roadshield.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,9 +14,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import com.roadshield.app.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
@@ -189,28 +197,33 @@ private fun DriveScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(
-                    text = "ROAD SHIELD",
-                    color = RoadShieldColors.AccentPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp,
+            Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                    contentDescription = "Road Shield Logo",
+                    modifier = Modifier.size(44.dp),
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (state.isActive) "Driving session active" else "Protection off (0% background battery)",
-                    color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "${state.gpsStatus} · ${state.gpsPowerMode} · $cameraCount verified cameras",
-                    color = RoadShieldColors.TextSecondary,
-                    fontSize = 13.sp,
-                )
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "ROAD SHIELD",
+                        color = RoadShieldColors.AccentGlow,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 2.5.sp,
+                    )
+                    Text(
+                        text = if (state.isActive) "● Active · ${state.gpsPowerMode}" else "● Off · 0% background battery",
+                        color = if (state.isActive) RoadShieldColors.StatusActive else RoadShieldColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
             OutlinedButton(onClick = onStopAndExit) {
                 Text("Exit", color = RoadShieldColors.TextPrimary, fontSize = 13.sp)
@@ -218,27 +231,59 @@ private fun DriveScreen(
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "${UnitsFormatter.speedValue(state.speedMps, useMetric)}",
-                color = RoadShieldColors.TextPrimary,
-                fontSize = 72.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = UnitsFormatter.speedUnitLabel(useMetric),
-                color = RoadShieldColors.TextSecondary,
-                fontSize = 16.sp,
-                letterSpacing = 2.sp,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
             val alert = state.activeAlert
+            val ringAccent = when {
+                alert?.isSpeedEscalated == true -> RoadShieldColors.AlertOverSpeed
+                alert?.sourceType == AlertSourceType.VERIFIED_CAMERA -> RoadShieldColors.AlertCamera
+                alert?.sourceType == AlertSourceType.MY_SPOT -> RoadShieldColors.AlertMySpot
+                state.isActive -> RoadShieldColors.AccentPrimary
+                else -> RoadShieldColors.BorderSubtle
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(216.dp)
+                    .background(
+                        brush = Brush.radialGradient(
+                            colors = listOf(ringAccent.copy(alpha = 0.22f), RoadShieldColors.Surface),
+                        ),
+                        shape = CircleShape,
+                    )
+                    .border(2.5.dp, ringAccent, CircleShape),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "${UnitsFormatter.speedValue(state.speedMps, useMetric)}",
+                        color = RoadShieldColors.TextPrimary,
+                        fontSize = 74.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = UnitsFormatter.speedUnitLabel(useMetric),
+                        color = RoadShieldColors.AccentGlow,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.5.sp,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "${state.gpsStatus} · $cameraCount Bay Area cameras",
+                color = RoadShieldColors.TextSecondary,
+                fontSize = 12.sp,
+            )
+
+            Spacer(Modifier.height(18.dp))
+
             if (alert != null) {
-                val accent = when (alert.sourceType) {
-                    AlertSourceType.VERIFIED_CAMERA -> RoadShieldColors.AlertCamera
-                    AlertSourceType.MY_SPOT -> RoadShieldColors.AlertMySpot
-                    AlertSourceType.COMMUNITY_SPOT -> RoadShieldColors.AccentPrimary
+                val accent = when {
+                    alert.isSpeedEscalated -> RoadShieldColors.AlertOverSpeed
+                    alert.sourceType == AlertSourceType.VERIFIED_CAMERA -> RoadShieldColors.AlertCamera
+                    alert.sourceType == AlertSourceType.MY_SPOT -> RoadShieldColors.AlertMySpot
+                    else -> RoadShieldColors.AccentPrimary
                 }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = RoadShieldColors.SurfaceElevated),
@@ -248,7 +293,12 @@ private fun DriveScreen(
                         .border(1.5.dp, accent, RoundedCornerShape(16.dp)),
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text(alert.title, color = accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (alert.isSpeedEscalated) "OVER LIMIT · ${alert.title}" else alert.title,
+                            color = accent,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "${alert.subtitle} · ${UnitsFormatter.formatDistance(alert.distanceMeters, useMetric)} ahead",
@@ -626,8 +676,9 @@ private fun MySpotsScreen(
                     OutlinedTextField(
                         value = comment,
                         onValueChange = { comment = it },
-                        label = { Text("Comment / Safety Note (optional)") },
-                        maxLines = 2,
+                        label = { Text("Note (optional)") },
+                        placeholder = { Text("e.g., School zone or radar") },
+                        singleLine = true,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(

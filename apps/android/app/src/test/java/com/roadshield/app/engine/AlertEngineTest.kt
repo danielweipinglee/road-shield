@@ -108,7 +108,8 @@ class AlertEngineTest {
         val escalated = AlertEngine().evaluate(fastFix, listOf(activeCamera), emptyList(), speedThresholdOffsetMph = 8)
         assertEquals(1, escalated.size)
         assertTrue(escalated[0].isSpeedEscalated)
-        assertTrue(escalated[0].voicePrompt.contains("Slow down"))
+        assertTrue(escalated[0].voicePrompt.contains("over the speed limit", ignoreCase = true))
+        assertTrue(escalated[0].voicePrompt.contains("slow down", ignoreCase = true))
 
         // 13.0 m/s = 29.1 mph -> suppressed when quiet mode is enabled
         val slowFix = GpsFix(37.78100, -122.46350, 13.0, 90.0, 5.0, 900_000L)

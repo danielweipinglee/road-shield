@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var lastKnownLocation by mutableStateOf<Pair<Double, Double>?>(null)
+    private var isExitingApp = false
     private lateinit var testAudioManager: AudioAlertManager
 
     private val permissionLauncher = registerForActivityResult(
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
                     onQuickMarkSpot = { sendServiceAction(DrivingSessionForegroundService.ACTION_QUICK_MARK_SPOT) },
                     onStopSession = { sendServiceAction(DrivingSessionForegroundService.ACTION_STOP) },
                     onStopAndExit = {
+                        isExitingApp = true
                         stopService(Intent(this, DrivingSessionForegroundService::class.java))
                         DrivingSessionBus.update {
                             it.copy(isActive = false, isSyntheticReplay = false, gpsStatus = "Standby", activeAlert = null)
@@ -136,8 +138,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isExitingApp = false
         if (DrivingSessionBus.state.value.isActive) {
             sendServiceAction(DrivingSessionForegroundService.ACTION_HIDE_FLOATING)
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Auto-float like 神盾 when swiping home or switching to Google Maps during an active session
+        if (!isExitingApp && DrivingSessionBus.state.value.isActive && Settings.canDrawOverlays(this)) {
+            sendServiceAction(DrivingSessionForegroundService.ACTION_SHOW_FLOATING)
         }
     }
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer geometric Shield -->
+    <path
+        android:fillColor="#0D1622"
+        android:strokeColor="#14B8A6"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:pathData="M54,22 L78,31 L78,55 C78,70 67,80 54,86 C41,80 30,70 30,55 L30,31 Z" />
+    <!-- Perspectival highway road lines inside shield -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M48,74 L51.5,48 L56.5,48 L60,74 L56.5,74 L54,54 L51.5,74 Z" />
+    <!-- Subtle radar awareness arc at top -->
+    <path
+        android:strokeColor="#2DD4BF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:pathData="M42,40 C46,35 62,35 66,40" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M54,41 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+</vector>

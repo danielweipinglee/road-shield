@@ -6,16 +6,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object RoadShieldColors {
-    val Background = Color(0xFF0B0F14)
-    val Surface = Color(0xFF131A22)
-    val SurfaceElevated = Color(0xFF1B2530)
+    val Background = Color(0xFF070B11)
+    val Surface = Color(0xFF101722)
+    val SurfaceElevated = Color(0xFF172233)
     val AccentPrimary = Color(0xFF14B8A6)
+    val AccentGlow = Color(0xFF2DD4BF)
     val AlertCamera = Color(0xFFF59E0B)
+    val AlertOverSpeed = Color(0xFFEF4444)
     val AlertMySpot = Color(0xFF38BDF8)
     val StatusActive = Color(0xFF10B981)
     val TextPrimary = Color(0xFFF8FAFC)
     val TextSecondary = Color(0xFF94A3B8)
-    val BorderSubtle = Color(0xFF24303F)
+    val BorderSubtle = Color(0xFF1E293B)
 }
 
 private val AutomotiveDarkColors = darkColorScheme(

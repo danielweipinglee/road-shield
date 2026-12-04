@@ -17,21 +17,21 @@ object VoiceLocalizer {
         return when (profile) {
             VoiceProfile.ES -> when {
                 limitVal != null && isEscalated ->
-                    "Precaución, cámara de velocidad adelante, límite $limitVal ${if (useMetric) "kilómetros por hora" else "millas por hora"}. Reduzca la velocidad."
+                    "Atención, cámara de velocidad adelante, límite $limitVal ${if (useMetric) "kilómetros por hora" else "millas por hora"}. Está excediendo el límite, reduzca la velocidad."
                 limitVal != null ->
                     "Cámara de velocidad verificada adelante, $limitVal ${if (useMetric) "kilómetros por hora" else "millas por hora"}."
                 else -> "Cámara de velocidad verificada adelante."
             }
             VoiceProfile.ZH_TW -> when {
                 limitVal != null && isEscalated ->
-                    "注意，前方有測速照相，限速 $limitVal ${if (useMetric) "公里" else "英里"}，請減速。"
+                    "注意，前方有測速照相，限速 $limitVal ${if (useMetric) "公里" else "英里"}，您已超速，請減速。"
                 limitVal != null ->
                     "前方有測速照相，限速 $limitVal ${if (useMetric) "公里" else "英里"}。"
                 else -> "前方有測速照相。"
             }
             VoiceProfile.ZH_CN -> when {
                 limitVal != null && isEscalated ->
-                    "注意，前方有测速拍照，限速 $limitVal ${if (useMetric) "公里" else "英里"}，请减速。"
+                    "注意，前方有测速拍照，限速 $limitVal ${if (useMetric) "公里" else "英里"}，您已超速，请减速。"
                 limitVal != null ->
                     "前方有测速拍照，限速 $limitVal ${if (useMetric) "公里" else "英里"}。"
                 else -> "前方有测速拍照。"
@@ -87,7 +87,7 @@ object VoiceLocalizer {
             }
             else -> when {
                 limitVal != null && isEscalated ->
-                    "Caution, verified speed camera ahead, $limitVal ${if (useMetric) "kilometers per hour" else "miles per hour"}. Slow down."
+                    "Caution, verified speed camera ahead, $limitVal ${if (useMetric) "kilometers per hour" else "miles per hour"}. You are over the speed limit, slow down."
                 limitVal != null ->
                     "Verified speed camera ahead, $limitVal ${if (useMetric) "kilometers per hour" else "miles per hour"}."
                 else -> "Verified speed camera ahead."

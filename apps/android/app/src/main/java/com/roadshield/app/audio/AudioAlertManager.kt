@@ -62,29 +62,37 @@ class AudioAlertManager(context: Context) {
         val engine = tts ?: return
         engine.setSpeechRate(1.0f)
         engine.setPitch(1.0f)
-        when (profile) {
-            VoiceProfile.US_STANDARD -> engine.language = Locale.US
-            VoiceProfile.US_CRISP -> {
-                engine.language = Locale.US
-                engine.setSpeechRate(1.12f)
-                engine.setPitch(1.08f)
+        val targetLocale = when (profile) {
+            VoiceProfile.US_STANDARD -> Locale.US
+            VoiceProfile.UK_ENGLISH -> Locale.UK
+            VoiceProfile.ES -> Locale.forLanguageTag("es-US")
+            VoiceProfile.ZH_TW -> Locale.TAIWAN
+            VoiceProfile.ZH_CN -> Locale.SIMPLIFIED_CHINESE
+            VoiceProfile.HI -> Locale.forLanguageTag("hi-IN")
+            VoiceProfile.AR -> Locale.forLanguageTag("ar")
+            VoiceProfile.FR -> Locale.FRANCE
+            VoiceProfile.PT -> Locale.forLanguageTag("pt-BR")
+            VoiceProfile.JA -> Locale.JAPAN
+            VoiceProfile.KO -> Locale.KOREA
+            VoiceProfile.VI -> Locale.forLanguageTag("vi-VN")
+        }
+        engine.language = targetLocale
+        // Explicitly pick an installed voice matching country+language so UK English uses en-GB instead of falling back to en-US
+        val voices = engine.voices
+        if (!voices.isNullOrEmpty()) {
+            val exact = voices.firstOrNull {
+                it.locale.language.equals(targetLocale.language, ignoreCase = true) &&
+                    it.locale.country.equals(targetLocale.country, ignoreCase = true) &&
+                    !it.isNetworkConnectionRequired
+            } ?: voices.firstOrNull {
+                it.locale.language.equals(targetLocale.language, ignoreCase = true) &&
+                    it.locale.country.equals(targetLocale.country, ignoreCase = true)
+            } ?: voices.firstOrNull {
+                it.locale.language.equals(targetLocale.language, ignoreCase = true)
             }
-            VoiceProfile.US_CALM -> {
-                engine.language = Locale.US
-                engine.setSpeechRate(0.94f)
-                engine.setPitch(0.84f)
+            if (exact != null) {
+                engine.voice = exact
             }
-            VoiceProfile.UK_ENGLISH -> engine.language = Locale.UK
-            VoiceProfile.ES -> engine.language = Locale.forLanguageTag("es-US")
-            VoiceProfile.ZH_TW -> engine.language = Locale.TAIWAN
-            VoiceProfile.ZH_CN -> engine.language = Locale.SIMPLIFIED_CHINESE
-            VoiceProfile.HI -> engine.language = Locale.forLanguageTag("hi-IN")
-            VoiceProfile.AR -> engine.language = Locale.forLanguageTag("ar")
-            VoiceProfile.FR -> engine.language = Locale.FRANCE
-            VoiceProfile.PT -> engine.language = Locale.forLanguageTag("pt-BR")
-            VoiceProfile.JA -> engine.language = Locale.JAPAN
-            VoiceProfile.KO -> engine.language = Locale.KOREA
-            VoiceProfile.VI -> engine.language = Locale.forLanguageTag("vi-VN")
         }
     }
 

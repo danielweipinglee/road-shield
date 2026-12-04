@@ -7,8 +7,6 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class VoiceProfile(val id: String, val label: String) {
     US_STANDARD("us_standard", "English (US)"),
-    US_CRISP("us_crisp", "US Crisp"),
-    US_CALM("us_calm", "US Calm"),
     UK_ENGLISH("uk_english", "English (UK)"),
     ES("es", "Español"),
     ZH_TW("zh_tw", "中文 (繁體)"),
