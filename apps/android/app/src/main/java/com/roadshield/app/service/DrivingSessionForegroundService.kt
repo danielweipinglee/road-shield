@@ -32,6 +32,7 @@ import com.roadshield.app.engine.AlertEvent
 import com.roadshield.app.engine.CameraRecord
 import com.roadshield.app.engine.GpsFix
 import com.roadshield.app.engine.MySpotDeduplicator
+import com.roadshield.app.engine.StationaryAutoStopTracker
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -72,6 +73,7 @@ object DrivingSessionBus {
 class DrivingSessionForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alertEngine = AlertEngine()
+    private val stationaryTracker = StationaryAutoStopTracker()
     private lateinit var audioManager: AudioAlertManager
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var verifiedCameras: List<CameraRecord>
@@ -79,6 +81,7 @@ class DrivingSessionForegroundService : Service() {
     private var locationCallback: LocationCallback? = null
     private var isHighPrecisionMode: Boolean = false
     private var replayJob: Job? = null
+    private var idleWatchdogJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -159,11 +162,40 @@ class DrivingSessionForegroundService : Service() {
     private fun startLiveLocationUpdates() {
         replayJob?.cancel()
         alertEngine.reset()
+        stationaryTracker.reset(System.currentTimeMillis())
         isHighPrecisionMode = false
         DrivingSessionBus.update {
             it.copy(isActive = true, isSyntheticReplay = false, gpsStatus = "Acquiring GPS", gpsPowerMode = "Eco 4s")
         }
         applyAdaptiveGpsRequest(highPrecision = false)
+        startIdleWatchdog()
+    }
+
+    private fun startIdleWatchdog() {
+        idleWatchdogJob?.cancel()
+        idleWatchdogJob = scope.launch {
+            while (true) {
+                delay(30_000L)
+                val timeoutMin = UserSettingsStore.settings.value.autoStopParkedMinutes
+                if (stationaryTracker.shouldAutoStop(System.currentTimeMillis(), timeoutMin)) {
+                    postAutoStopNotification(timeoutMin)
+                    stopSession()
+                    stopSelf()
+                    break
+                }
+            }
+        }
+    }
+
+    private fun postAutoStopNotification(timeoutMin: Int) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setContentTitle("Road Shield stopped")
+            .setContentText("No movement detected for $timeoutMin min — stopped to save battery.")
+            .setAutoCancel(true)
+            .build()
+        manager.notify(AUTO_STOP_NOTIFICATION_ID, notif)
     }
 
     @SuppressLint("MissingPermission")
@@ -192,6 +224,7 @@ class DrivingSessionForegroundService : Service() {
                     timestampMs = loc.time,
                 )
                 scope.launch {
+                    stationaryTracker.recordFix(fix.lat, fix.lon, fix.speedMps, System.currentTimeMillis())
                     processFix(
                         fix = fix,
                         cameras = verifiedCameras,
@@ -335,6 +368,7 @@ class DrivingSessionForegroundService : Service() {
     }
 
     private fun stopSession() {
+        idleWatchdogJob?.cancel()
         floatingGauge.hide()
         replayJob?.cancel()
         locationCallback?.let { fusedLocationClient.removeLocationUpdates(it) }
@@ -392,5 +426,6 @@ class DrivingSessionForegroundService : Service() {
         const val ACTION_STOP = "com.roadshield.app.STOP"
         private const val CHANNEL_ID = "road_shield_driving_session"
         private const val NOTIFICATION_ID = 1001
+        private const val AUTO_STOP_NOTIFICATION_ID = 1002
     }
 }

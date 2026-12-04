@@ -32,6 +32,7 @@ data class UserSettings(
     val speedThresholdOffsetMph: Int = 8,
     val onlyAlertWhenOverSpeedThreshold: Boolean = false,
     val useMetricUnits: Boolean = false,
+    val autoStopParkedMinutes: Int = 15, // 10, 15, 30, or 0 (Never)
 )
 
 object UserSettingsStore {
@@ -43,6 +44,7 @@ object UserSettingsStore {
     private const val KEY_SPEED_OFFSET = "speed_threshold_offset_mph"
     private const val KEY_QUIET_UNDER = "only_alert_when_over_speed_threshold"
     private const val KEY_METRIC_UNITS = "use_metric_units"
+    private const val KEY_AUTO_STOP_MIN = "auto_stop_parked_minutes"
 
     private val _settings = MutableStateFlow(UserSettings())
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
@@ -57,6 +59,7 @@ object UserSettingsStore {
             speedThresholdOffsetMph = prefs.getInt(KEY_SPEED_OFFSET, 8),
             onlyAlertWhenOverSpeedThreshold = prefs.getBoolean(KEY_QUIET_UNDER, false),
             useMetricUnits = prefs.getBoolean(KEY_METRIC_UNITS, false),
+            autoStopParkedMinutes = prefs.getInt(KEY_AUTO_STOP_MIN, 15),
         )
     }
 
@@ -71,6 +74,7 @@ object UserSettingsStore {
             .putInt(KEY_SPEED_OFFSET, updated.speedThresholdOffsetMph)
             .putBoolean(KEY_QUIET_UNDER, updated.onlyAlertWhenOverSpeedThreshold)
             .putBoolean(KEY_METRIC_UNITS, updated.useMetricUnits)
+            .putInt(KEY_AUTO_STOP_MIN, updated.autoStopParkedMinutes)
             .apply()
     }
 }

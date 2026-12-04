@@ -184,4 +184,23 @@ class AlertEngineTest {
         // ~350m away -> distinct spot allowed
         assertNull(MySpotDeduplicator.findDuplicate(37.77800, -122.41940, existing))
     }
+
+    @Test
+    fun triggersAutoStopWhenParkedPastTimeoutAndRespectsNeverSetting() {
+        val tracker = StationaryAutoStopTracker()
+        val t0 = 1_000_000L
+        tracker.reset(t0)
+        tracker.recordFix(37.77490, -122.41940, 0.0, t0)
+
+        // 10 min parked -> not yet at 15 min default
+        assertTrue(!tracker.shouldAutoStop(t0 + 10 * 60_000L, timeoutMinutes = 15))
+        // 15 min parked -> triggers auto-stop
+        assertTrue(tracker.shouldAutoStop(t0 + 15 * 60_000L, timeoutMinutes = 15))
+        // "Never" (0) -> never auto-stops
+        assertTrue(!tracker.shouldAutoStop(t0 + 120 * 60_000L, timeoutMinutes = 0))
+
+        // Driving > 50m resets the stationary timer
+        tracker.recordFix(37.77600, -122.41940, 12.0, t0 + 15 * 60_000L)
+        assertTrue(!tracker.shouldAutoStop(t0 + 20 * 60_000L, timeoutMinutes = 15))
+    }
 }

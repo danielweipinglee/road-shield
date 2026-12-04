@@ -125,6 +125,9 @@ class MainActivity : ComponentActivity() {
                     onToggleMetricUnits = { metric ->
                         UserSettingsStore.update(this) { it.copy(useMetricUnits = metric) }
                     },
+                    onSelectAutoStopMinutes = { mins ->
+                        UserSettingsStore.update(this) { it.copy(autoStopParkedMinutes = mins) }
+                    },
                     onTestVoiceAlert = {
                         val prefs = UserSettingsStore.settings.value
                         val profile = VoiceProfile.fromId(prefs.voiceProfileId)

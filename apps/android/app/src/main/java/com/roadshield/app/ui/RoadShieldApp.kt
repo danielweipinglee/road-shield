@@ -93,6 +93,7 @@ fun RoadShieldApp(
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
     onToggleMetricUnits: (Boolean) -> Unit,
+    onSelectAutoStopMinutes: (Int) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -171,6 +172,7 @@ fun RoadShieldApp(
                     onSelectSpeedThresholdOffsetMph = onSelectSpeedThresholdOffsetMph,
                     onToggleOnlyAlertWhenOverThreshold = onToggleOnlyAlertWhenOverThreshold,
                     onToggleMetricUnits = onToggleMetricUnits,
+                    onSelectAutoStopMinutes = onSelectAutoStopMinutes,
                     onTestVoiceAlert = onTestVoiceAlert,
                 )
             }
@@ -763,6 +765,7 @@ private fun SettingsScreen(
     onSelectSpeedThresholdOffsetMph: (Int) -> Unit,
     onToggleOnlyAlertWhenOverThreshold: (Boolean) -> Unit,
     onToggleMetricUnits: (Boolean) -> Unit,
+    onSelectAutoStopMinutes: (Int) -> Unit,
     onTestVoiceAlert: () -> Unit,
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -913,6 +916,30 @@ private fun SettingsScreen(
                         checked = userSettings.onlyAlertWhenOverSpeedThreshold,
                         onCheckedChange = onToggleOnlyAlertWhenOverThreshold,
                     )
+                }
+            }
+        }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RoadShieldColors.Surface, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+            ) {
+                Text("Auto-Stop When Parked", color = RoadShieldColors.TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text("Automatically stops GPS & notifies you if stationary", color = RoadShieldColors.TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(10 to "10 min", 15 to "15 min", 30 to "30 min", 0 to "Never").forEach { (mins, label) ->
+                        FilterChip(
+                            selected = userSettings.autoStopParkedMinutes == mins,
+                            onClick = { onSelectAutoStopMinutes(mins) },
+                            label = { Text(label) },
+                        )
+                    }
                 }
             }
         }
